@@ -14,7 +14,7 @@ import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
 import { isMuted, setMuted, sfx, startDeveloping } from "@/lib/client/sfx";
-import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
+import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace } from "@/lib/faceCrop";
 import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
 import { composeScene } from "@/lib/render25d";
@@ -181,13 +181,6 @@ export function PhotoBooth() {
     },
     [applyImage],
   );
-
-  const useSample = () => {
-    setFace({ small: sampleFace(FACE_PX.hero), big: sampleFace(FACE_PX.hero), thumb: sampleFace(FACE_PX.hero), jpeg: null });
-    setFaceLabel({ t: "Sample face", s: "Tap to change it." });
-    sfx.ding();
-    setMode("free");
-  };
 
   /* ---------- steps ---------- */
   const go = useCallback(
@@ -464,9 +457,6 @@ export function PhotoBooth() {
               </label>
               <Webcam onShot={(c) => void applyImage(c)} onUnavailable={() => fileRef.current?.click()} />
               <div className="actions">
-                <button className="btn ghost" type="button" onClick={useSample}>
-                  Use a sample face
-                </button>
                 <button className="btn primary" type="button" disabled={!face} onClick={() => go("scene")}>
                   Next
                 </button>
