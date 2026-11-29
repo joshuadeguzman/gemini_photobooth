@@ -55,8 +55,6 @@ export function Booth3D({ onTick, showRef }: BoothProps) {
 
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    cam.position.set(0, 2.7, 12.5);
-    cam.lookAt(0, 2.3, 0);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c7a7, 2.6));
     const dl = new THREE.DirectionalLight(0xffffff, 1.6);
     dl.position.set(4, 8, 6);
@@ -179,6 +177,9 @@ export function Booth3D({ onTick, showRef }: BoothProps) {
       renderer.setSize(Math.max(1, Math.round(w / pix)), Math.max(1, Math.round(h / pix)), false);
       cam.aspect = w / Math.max(1, h);
       cam.updateProjectionMatrix();
+      // setSize clears the canvas. Draw again right away so resizes (first load,
+      // layout slides) never show a blank frame.
+      renderer.render(scene, cam);
     };
     const ro = new ResizeObserver(size);
     ro.observe(box);
@@ -195,8 +196,26 @@ export function Booth3D({ onTick, showRef }: BoothProps) {
     cv.addEventListener("pointercancel", up);
 
     let raf = 0, last = 0;
-    const camRest = new THREE.Vector3(0, 2.7, 12.5), camClose = new THREE.Vector3(0, 2.2, 11.2);
-    const camGoal = new THREE.Vector3();
+    /**
+     * Camera framing that always fits the booth in the box, whatever its shape:
+     * far enough back for both the height and the width. Rest frames booth +
+     * curtain; show mode frames just the booth.
+     */
+    const tanV = Math.tan(((cam.fov / 2) * Math.PI) / 180);
+    const FRAME = {
+      rest: { cx: 0.7, cy: 2.45, halfW: 2.75, halfH: 2.75 },
+      show: { cx: 0.15, cy: 2.45, halfW: 1.95, halfH: 2.7 },
+    } as const;
+    const camGoal = new THREE.Vector3(), look = new THREE.Vector3(0.7, 2.45, 0), lookGoal = new THREE.Vector3();
+    const frameGoal = (zoom: boolean) => {
+      const f = zoom ? FRAME.show : FRAME.rest;
+      const dist = Math.max(f.halfH / tanV, f.halfW / (tanV * cam.aspect)) * 1.04;
+      camGoal.set(f.cx, f.cy + 0.3, dist);
+      lookGoal.set(f.cx, f.cy, 0);
+    };
+    frameGoal(false);
+    cam.position.copy(camGoal);
+    cam.lookAt(look);
     const loop = (ms: number) => {
       const t = ms / 1000;
       const show = showRef.current;
@@ -204,9 +223,10 @@ export function Booth3D({ onTick, showRef }: BoothProps) {
       const goal = show.zoom ? Math.sin(t * 0.6) * 0.05 : rotT + (drag ? 0 : Math.sin(t * 0.5) * 0.12);
       rot += (goal - rot) * 0.08;
       G.rotation.y = rot;
-      camGoal.copy(show.zoom ? camClose : camRest);
-      cam.position.lerp(camGoal, 0.05);
-      cam.lookAt(0, show.zoom ? 2.15 : 2.3, 0);
+      frameGoal(show.zoom);
+      cam.position.lerp(camGoal, 0.06);
+      look.lerp(lookGoal, 0.06);
+      cam.lookAt(look);
 
       // Flickering lights inside the booth while it "develops".
       const flick = show.glow ? 0.55 + 0.45 * Math.abs(Math.sin(t * 23) * Math.sin(t * 7.3 + 1.7)) : 0;

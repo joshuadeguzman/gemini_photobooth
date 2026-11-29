@@ -357,6 +357,7 @@ export function PhotoBooth() {
           </div>
         </div>
 
+        <main className="main">
         <section className="stage" data-layout={layout}>
           <div className="boothcol">
             <Booth3D onTick={onTick} showRef={showRef} />
@@ -555,6 +556,7 @@ export function PhotoBooth() {
         )}
 
         {step !== "result" && toast && <div className="toast text-center">{toast}</div>}
+        </main>
       </div>
 
       {settingsOpen && (
