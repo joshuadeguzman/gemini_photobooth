@@ -21,7 +21,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap" />
       </head>
-      <body>{children}</body>
+      <body className="flex min-h-screen flex-col">
+        <div className="flex-1">{children}</div>
+        <footer className="py-4 text-center text-xs text-neutral-500">
+          <p>© 2026 Gemini Photobooth. Made at DevFest Cebu.</p>
+        </footer>
+      </body>
     </html>
   );
 }
