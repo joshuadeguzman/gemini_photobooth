@@ -12,6 +12,7 @@ export const leah: SceneDef = {
   shirt: "#06d6a0",
   still: 0.52,
   preview: {
+    floorRow: 104,
     heroDepth: 0.9,
     layers: [
       {

@@ -17,6 +17,7 @@ A scene is one place in Cebu plus one move. Adding a scene means adding one file
    | `shirt` | Hero shirt colour as `#rrggbb`. Pick one that stands out from the scene. |
    | `still` | Time in seconds of the best frame. It is used for the free still photo. |
    | `preview.layers` | 3 or 4 layers ordered far to near: `sky` (depth 0, fills the whole 90x120), `far` (about 0.3), `mid` (about 0.6), `ground` (1). Add an optional `front` layer (depth above 1) for things in front of the hero, such as confetti. |
+   | `preview.floorRow` | The row (0 to 120) where the ground meets the horizon. Below this row, the ground tilts back as a floor in the 3D preview. |
    | `preview.heroDepth` | Depth of the hero's plane, usually 0.7 to 0.9. |
    | `preview.heroAt(t)` | Top-left of the hero's head at time `t`. The follow camera tracks it. |
    | `preview.drawHero(g, t, face, shirt)` | Draw the action with `hero(g, x, y, pose, t, shirt, face)` from `src/lib/hero.ts`. The poses are `run`, `swim`, `dance`, `jump` and `camera`. |

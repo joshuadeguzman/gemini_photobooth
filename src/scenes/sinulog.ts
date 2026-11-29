@@ -13,6 +13,7 @@ export const sinulog: SceneDef = {
   shirt: "#ffd166",
   still: 0.2,
   preview: {
+    floorRow: 92,
     heroDepth: 0.85,
     layers: [
       {

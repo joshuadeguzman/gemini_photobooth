@@ -24,6 +24,7 @@ export const templateScene: SceneDef = {
   shirt: "#3a86ff",
   still: 1,
   preview: {
+    floorRow: 96,
     heroDepth: 0.85,
     layers: [
       { name: "sky", depth: 0, draw: (g) => bands(g, ["#9ad9ff", "#d4f1ff"], 0, H) },

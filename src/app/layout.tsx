@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Pixelify_Sans } from "next/font/google";
+import { Fraunces, Pixelify_Sans } from "next/font/google";
 import "./globals.css";
 
 const pixelify = Pixelify_Sans({ subsets: ["latin"], weight: ["500", "700"], variable: "--font-pixelify" });
+/** Serif for the film-card headline ("Made in DevFest Cebu."). */
+const fraunces = Fraunces({ subsets: ["latin"], weight: ["700"], variable: "--font-fraunces" });
 
 export const metadata: Metadata = {
   title: "Pixel Booth Cebu",
@@ -13,7 +15,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={pixelify.variable}>
+    <html lang="en" className={`${pixelify.variable} ${fraunces.variable}`}>
       <head>
         {/* Body font. Falls back to the system sans if Google Fonts is unreachable. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />

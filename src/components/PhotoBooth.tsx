@@ -319,13 +319,17 @@ export function PhotoBooth() {
           {isRes && result && (
             <div aria-live="polite">
               <div className={`print ${printOut ? "out" : ""}`} data-testid="print">
-                {result.image ? (
-                  <img src={result.image} alt={`You at ${sceneById(result.sceneId)!.name}, made by Gemini`} className={result.style === "pixel" ? "" : "real"} />
-                ) : result.videoUrl ? (
-                  <video ref={printVideo} src={result.videoUrl} autoPlay loop muted playsInline controls className="real" />
-                ) : (
-                  <canvas ref={printCanvas} width={360} height={480} aria-label="Your pixel preview" />
-                )}
+                <p className="eyebrow">Your Cebu film</p>
+                <p className="made">Made in DevFest Cebu.</p>
+                <div className="media">
+                  {result.image ? (
+                    <img src={result.image} alt={`You at ${sceneById(result.sceneId)!.name}, made by Gemini`} className={result.style === "pixel" ? "" : "real"} />
+                  ) : result.videoUrl ? (
+                    <video ref={printVideo} src={result.videoUrl} autoPlay loop muted playsInline controls className="real tall" />
+                  ) : (
+                    <canvas ref={printCanvas} width={540} height={720} aria-label="Your pixel preview" />
+                  )}
+                </div>
                 <p className="cap">{sceneById(result.sceneId)!.name.toUpperCase()}</p>
                 <p className="meta">
                   {sceneById(result.sceneId)!.move} · {result.out === "photo" ? "photo" : `${result.seconds}s video`} · {STYLES[result.style].name}

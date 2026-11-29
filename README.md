@@ -5,7 +5,13 @@ An open-source photo booth built with Next.js. Upload a selfie or take one with 
 - a **photo** from **Nano Banana** (`gemini-nano-banana-2.1`), or
 - a **4 to 8 second vertical video with sound** from **Gemini Omni Flash** (`gemini-omni-1.2-flash`).
 
-With no key, you still get a free **2.5D pixel preview**: the place split into depth layers with parallax and a follow camera that eases in on your pixel hero. You can save it as a PNG or a short WebM/MP4.
+With no key, you still get a free **3D pixel preview**. The place is built as a small diorama in three.js: layered cards at real depths, a floor that recedes into the distance, and a camera that follows your pixel hero, pushes in and slowly orbits. You can save it as a PNG or a short WebM/MP4.
+
+Every result comes on a film card headed **"Made in DevFest Cebu."**
+
+### The look we ask Gemini for
+
+The Pixel style is modelled on "Made in ..." national-day films. Those show detailed HD pixel art with soft dithered skies and warm light, and the person is turned into a pixel character who keeps their face, hair, glasses and outfit. The camera moves through real 3D space, orbiting and pushing in, instead of side-scrolling. The free preview only hints at this. Gemini Omni is what makes it.
 
 ![flow](docs/flow.png)
 
@@ -88,9 +94,22 @@ To change quality, edit `IMAGE_MODEL.imageSize` or `VIDEO_MODEL.resolution` in [
 | Shared prompt text (opening, face rules, style lines) | [`src/config/prompts.ts`](src/config/prompts.ts) |
 | Per-place prompt and camera move | `src/scenes/<id>.ts` (`photoPrompt`, `videoPrompt`) |
 | How the pieces are joined | [`src/lib/prompt.ts`](src/lib/prompt.ts) (`buildPrompt`) |
-| Free-preview camera (zoom, lag, parallax strength) | `CAMERA` in [`src/lib/render25d.ts`](src/lib/render25d.ts) |
+| Free-preview 3D camera (orbit, push-in, floor tilt, field of view) | `ORBIT` in [`src/lib/render3d.ts`](src/lib/render3d.ts) |
+| Flat fallback when WebGL is missing | `CAMERA` in [`src/lib/render25d.ts`](src/lib/render25d.ts) |
 
-Every prompt is built the same way. It starts from the person's face, adds the scene text (place, action, camera position and move), then the shared rules: keep the face recognizable and the same in every frame, one main character, no added text, 3:4 or 9:16, and the style line. The result screen shows the exact prompt.
+Every prompt is built the same way:
+
+1. It starts from the person's face.
+2. It adds the scene text: the place, the action, the camera position and the move.
+3. It adds the shared rules:
+   - keep the face recognizable and the same in every frame
+   - one main character
+   - one continuous shot through real 3D space with perspective and parallax, never a flat side-scroll
+   - no added text
+   - 3:4 for photos or 9:16 for videos
+4. It ends with the style line.
+
+The result screen shows the exact prompt.
 
 ## Add a scene
 
@@ -119,7 +138,7 @@ See [docs/architecture.md](docs/architecture.md). In short:
 
 - `src/components/PhotoBooth.tsx` runs the whole flow.
 - `Booth3D.tsx` is the three.js booth. Its screen is a 90x120 canvas texture.
-- `src/lib/render25d.ts` draws the free 2.5D preview.
+- `src/lib/render3d.ts` draws the free 3D diorama preview. `render25d.ts` is the flat fallback for browsers without WebGL.
 - `/api/image` calls Nano Banana with `generateContent`.
 - `/api/video` starts an Omni job in server memory. The browser polls `/api/video/status` with backoff, then downloads `/api/video/file`.
 

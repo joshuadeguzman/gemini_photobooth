@@ -17,6 +17,7 @@ export const shrine: SceneDef = {
   shirt: "#3a86ff",
   still: 0.6,
   preview: {
+    floorRow: 80,
     heroDepth: 0.85,
     layers: [
       {

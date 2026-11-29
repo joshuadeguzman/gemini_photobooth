@@ -23,6 +23,11 @@ export interface HeroPos {
 export interface ScenePreview {
   /** 3 or 4 layers (plus an optional "front" layer drawn over the hero). */
   layers: PreviewLayer[];
+  /**
+   * Row (0..120) where the ground meets the horizon. In the 3D preview the ground
+   * layer below this row tilts back like a floor. Default 96.
+   */
+  floorRow?: number;
   /** Depth of the hero's plane, usually between mid and ground. */
   heroDepth: number;
   /** Where the hero's head is at time t, in world pixels. The follow camera tracks this. */

@@ -20,7 +20,8 @@ src/
   lib/
     prompt.ts         buildPrompt(): one pure function, used by UI and server
     faceCrop.ts       square face crop (FaceDetector if available, else a guess), pixel face
-    render25d.ts      free 2.5D preview: layers, parallax, follow camera
+    render3d.ts       free 3D preview: layer cards in a three.js diorama, tilted floor, orbit camera
+    render25d.ts      composeScene() entry point, plus the flat 2D fallback without WebGL
     pixel.ts, hero.ts pixel drawing helpers and the hero sprite
     client/api.ts     key storage, fetch wrappers, video polling with backoff
     client/exporter.ts PNG / WebM export, downloads
@@ -56,12 +57,21 @@ Omni (`ai.interactions.create`) is a single synchronous call that can take minut
 
 Jobs live in server memory. A restart forgets them, which is fine for a local booth. To deploy this on serverless, move jobs to a queue or a KV store.
 
-## Free 2.5D preview
+## Free 3D preview
 
-`composeScene()` draws each layer crisp on its own 90x120 canvas, then places it on the target with:
+`composeScene()` calls `renderDiorama()` in `render3d.ts`, which builds the scene in three.js:
+
+- **Layer cards.** Each layer is drawn crisp on its own 90x120 canvas and becomes a textured card at its own distance. At the resting camera, every card lines up with the flat picture.
+- **Floor.** The ground layer below `floorRow` tilts back like a real floor, so it recedes in perspective.
+- **Wide backdrops.** Sky, far and ground cards repeat sideways (mirrored), so the orbit never shows an edge.
+- **Hero.** The hero is a 4x-resolution billboard that always faces the camera and draws over the floor.
+- **Camera.** It follows the hero, pushes in over 2 seconds and orbits about ±15 degrees. That gives real parallax.
+- **Resolution.** One shared WebGL renderer draws every target at full resolution.
+
+If WebGL is missing, it falls back to the flat version. That version places each layer on the target with:
 
 - **A follow camera.** It is a moving average of `heroAt(t)` over the last 0.5 s. It depends only on `t`, so stills and recordings are repeatable.
 - **An ease-in zoom.** It goes from 1.10 to 1.26 over 2 s.
 - **Parallax.** Each layer's zoom and pan scale with its `depth`. Offsets are clamped so a full-width layer never shows its edge.
 
-The same function draws the booth screen (90x120), the scene cards (180x240), the print (360x480), the PNG export (720x960) and the WebM/MP4 recording (540x720).
+In both versions, the same function draws the booth screen (90x120), the scene cards (180x240), the print (360x480), the PNG export (720x960) and the WebM/MP4 recording (540x720).

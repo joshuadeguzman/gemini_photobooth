@@ -14,6 +14,7 @@
  */
 import { H, W, ctx2d, makeCanvas, type G } from "./pixel";
 import type { SceneDef } from "@/scenes/types";
+import { renderDiorama } from "./render3d";
 
 export interface CameraState {
   x: number;
@@ -78,8 +79,17 @@ export interface ComposeOptions {
   camera?: boolean;
 }
 
-/** Draw `scene` at time `t` onto any target canvas. The target keeps the 3:4 ratio. */
+/**
+ * Draw `scene` at time `t` onto any target canvas (3:4). Uses the 3D diorama
+ * (real perspective, orbiting camera) and falls back to flat 2D without WebGL.
+ */
 export function composeScene(target: G, scene: SceneDef, t: number, opts: ComposeOptions): void {
+  if (opts.camera !== false && renderDiorama(target, scene, t, opts)) return;
+  composeFlat(target, scene, t, opts);
+}
+
+/** Flat 2.5D version: layered parallax with a follow camera, no WebGL needed. */
+export function composeFlat(target: G, scene: SceneDef, t: number, opts: ComposeOptions): void {
   const tw = target.canvas.width;
   const th = target.canvas.height;
   const k = tw / W;

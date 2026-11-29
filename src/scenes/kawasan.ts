@@ -22,6 +22,7 @@ export const kawasan: SceneDef = {
   shirt: "#ef476f",
   still: 0.75,
   preview: {
+    floorRow: 74,
     heroDepth: 0.85,
     layers: [
       {

@@ -12,6 +12,7 @@ export const itpark: SceneDef = {
   shirt: "#ff7b54",
   still: 2.9,
   preview: {
+    floorRow: 96,
     heroDepth: 0.85,
     layers: [
       {

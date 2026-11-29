@@ -12,6 +12,7 @@ export const moalboal: SceneDef = {
   shirt: "#ef476f",
   still: 2,
   preview: {
+    floorRow: 106,
     heroDepth: 0.7,
     layers: [
       {

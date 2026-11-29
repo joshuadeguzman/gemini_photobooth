@@ -14,6 +14,8 @@
   --color-blue: #3a86ff;
   --color-ok: #1f9d6b;
   --font-pixel: var(--font-pixelify), "Pixelify Sans", "Courier New", monospace;
+  --font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --font-sans: "Google Sans Flex", "Google Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -52,11 +54,16 @@ button, input, select { font: inherit; color: inherit; }
   .flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50; transition: opacity .5s; }
   .flash.on { opacity: 1; transition: none; }
 
-  .print { max-width: 300px; margin: 0 auto; background: #fffdf8; padding: 12px 12px 16px; box-shadow: 6px 6px 0 var(--color-ink); border: 3px solid var(--color-ink);
+  .print { max-width: 300px; margin: 0 auto; background: #f4f1ea; padding: 12px 12px 16px; box-shadow: 6px 6px 0 var(--color-ink); border: 3px solid var(--color-ink);
     transform: translateY(-40px) rotate(-2deg); opacity: 0; transition: transform .9s cubic-bezier(.2,.9,.3,1.2), opacity .4s; }
   .print.out { transform: translateY(0) rotate(-2deg); opacity: 1; }
   .print canvas, .print img, .print video { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block; image-rendering: pixelated; background: #efe8da; }
   .print img.real, .print video.real { image-rendering: auto; }
+  /* Film-card header, after the "Made in ..." national-day film look. */
+  .print .eyebrow { font-family: var(--font-mono); font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--color-muted); text-align: center; margin: 2px 0 2px; }
+  .print .made { font-family: var(--font-serif); font-weight: 700; font-size: 30px; line-height: 1.02; letter-spacing: -.01em; text-align: center; margin: 0 0 10px; text-wrap: balance; }
+  .print .media { border-radius: 10px; overflow: hidden; }
+  .print video.tall { aspect-ratio: 9 / 16; object-fit: cover; }
   .print .cap { font-family: var(--font-pixel); font-size: 16px; margin: 10px 0 0; }
   .print .meta { font-size: 13px; color: var(--color-muted); margin: 0; }
 
