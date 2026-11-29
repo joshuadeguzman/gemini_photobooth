@@ -6,7 +6,7 @@ const PORT = Number(process.env.PW_PORT ?? 3000);
 
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 60_000,
+  timeout: 90_000,
   use: { baseURL: `http://localhost:${PORT}`, acceptDownloads: true, trace: "retain-on-failure" },
   projects: [
     // Uses your installed Chrome. To use Playwright's own build instead: `npx playwright install chromium` and drop `channel`.

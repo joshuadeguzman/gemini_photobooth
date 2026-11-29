@@ -14,17 +14,17 @@ import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
 import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
-import { H, R, W, centerText, ctx2d, rect, type G } from "@/lib/pixel";
+import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
 import { composeScene } from "@/lib/render25d";
 import { SCENES, sceneById } from "@/scenes";
 import type { SceneDef } from "@/scenes/types";
-import { Booth3D } from "./Booth3D";
+import { Booth3D, type BoothShow } from "./Booth3D";
 import { SettingsSheet } from "./SettingsSheet";
 import { Webcam } from "./Webcam";
 
 type Step = "start" | "photo" | "scene" | "make" | "result";
-type Phase = "idle" | "count" | "dev" | "gen" | "result";
+type Phase = "idle" | "count" | "dev" | "gen" | "print" | "result";
 type Mode = "free" | "gemini";
 
 interface Face {
@@ -47,6 +47,17 @@ interface Result {
 }
 
 const ORDER: Step[] = ["photo", "scene", "make", "result"];
+
+/** Timings of the booth show (ms). */
+const SHOW = { freeDevelopMs: 2600, printMs: 1600, holdMs: 700 } as const;
+
+/** Lines under the booth while it works. Shown in order, one every few seconds. */
+const SHOW_LINES = {
+  count: ["Look at the lens!", "Big smile!", "Here we go!"],
+  free: ["Developing your pixels...", "Mixing the sunset...", "Adding a bit of Cebu sparkle..."],
+  photo: ["Sending your face to Nano Banana...", "Building the scene around you...", "Getting the light just right...", "Almost there..."],
+  video: ["Sending your face to Gemini Omni...", "Setting up the camera move...", "Directing the scene...", "Rolling film...", "Adding the sound...", "Final touches, hang tight..."],
+};
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function PhotoBooth() {
@@ -80,8 +91,13 @@ export function PhotoBooth() {
   live.current.face = face;
   live.current.sceneId = sceneId;
   live.current.result = result;
-  const fastRef = useRef(false);
-  fastRef.current = phase === "count";
+  const showing = phase === "count" || phase === "dev" || phase === "gen" || phase === "print";
+  const showRef = useRef<BoothShow>({ fast: false, glow: false, zoom: false, print: -1, paper: null });
+  showRef.current.fast = phase === "count";
+  showRef.current.glow = phase === "dev" || phase === "gen";
+  showRef.current.zoom = showing;
+  /** Layout: start = booth centred, side = booth left + panel right, show = booth big in the middle. */
+  const layout = showing ? "show" : step === "start" ? "start" : "side";
 
   const thumbs = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const printCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -161,7 +177,8 @@ export function PhotoBooth() {
     if (L.step === "scene") {
       for (const sc of SCENES) {
         const c = thumbs.current.get(sc.id);
-        if (c) composeScene(ctx2d(c), sc, t % 6, { face: L.face?.small ?? null });
+        // Templates show a plain silhouette hero; your face only appears in the result.
+        if (c) composeScene(ctx2d(c), sc, t % 6, { face: null });
       }
     }
     if (L.step === "result" && L.result && printCanvas.current && showFreePrint(L.result)) {
@@ -184,22 +201,30 @@ export function PhotoBooth() {
     }
     setConfirmOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+
+    // 1. The booth steps forward: it grows to the middle of the screen.
+    live.current.count = 3;
+    setPhase("count");
+    await sleep(700);
+    // 2. Countdown with the marquee bulbs racing.
     for (const n of [3, 2, 1]) {
       live.current.count = n;
-      setPhase("count");
-      await sleep(650);
+      await sleep(700);
     }
+    // 3. Flash.
     flashRef.current?.classList.add("on");
-    await sleep(60);
+    await sleep(70);
     flashRef.current?.classList.remove("on");
 
+    // 4. Developing: lights flicker inside the booth while we make the picture.
     const base: Result = { sceneId, out, style, seconds, mode };
     let res: Result = { ...base, mode: "free" };
+    live.current.progress = 0;
+    const gem = mode === "gemini" && !!face.jpeg;
+    live.current.genLabel = gem ? (out === "photo" ? "DEVELOPING" : "FILMING") : "DEVELOPING";
+    setPhase(gem ? "gen" : "dev");
 
-    if (mode === "gemini" && face.jpeg) {
-      live.current.progress = 0;
-      live.current.genLabel = out === "photo" ? "PRINTING" : "FILMING";
-      setPhase("gen");
+    if (gem && face.jpeg) {
       try {
         if (out === "photo") {
           const t0 = Date.now();
@@ -232,10 +257,29 @@ export function PhotoBooth() {
         res = { ...base, mode: "free", fallback: msg };
       }
     } else {
-      setPhase("dev");
-      await sleep(1100);
+      // Free mode is instant, but give the booth a moment to put on its show.
+      const t0 = Date.now();
+      while (Date.now() - t0 < SHOW.freeDevelopMs) {
+        live.current.progress = (Date.now() - t0) / SHOW.freeDevelopMs;
+        await sleep(80);
+      }
     }
+    live.current.progress = 1;
 
+    // 5. Printing: the strip slides out of the booth's slot.
+    showRef.current.paper = await paperFor(res, face.small);
+    live.current.result = res;
+    setPhase("print");
+    const p0 = performance.now();
+    while (performance.now() - p0 < SHOW.printMs) {
+      showRef.current.print = (performance.now() - p0) / SHOW.printMs;
+      await sleep(16);
+    }
+    showRef.current.print = 1;
+    await sleep(SHOW.holdMs);
+
+    // 6. The booth steps back to the left and the print card lands beside it.
+    showRef.current.print = -1;
     live.current.t0 = performance.now() / 1000;
     setResult(res);
     setPhase("result");
@@ -286,7 +330,6 @@ export function PhotoBooth() {
   };
 
   const idx = ORDER.indexOf(step);
-  const isRes = step === "result";
   const gemPrice = out === "photo" ? formatUsd(IMAGE_MODEL.usdPerImage) : formatUsd(estimateVideoUsd(seconds));
 
   return (
@@ -314,30 +357,187 @@ export function PhotoBooth() {
           </div>
         </div>
 
-        <section className={`stage ${isRes ? "withprint" : ""}`}>
-          <Booth3D onTick={onTick} fastRef={fastRef} />
-          {isRes && result && (
-            <div aria-live="polite">
-              <div className={`print ${printOut ? "out" : ""}`} data-testid="print">
-                <p className="eyebrow">Your Cebu film</p>
-                <p className="made">Made in DevFest Cebu.</p>
-                <div className="media">
-                  {result.image ? (
-                    <img src={result.image} alt={`You at ${sceneById(result.sceneId)!.name}, made by Gemini`} className={result.style === "pixel" ? "" : "real"} />
-                  ) : result.videoUrl ? (
-                    <video ref={printVideo} src={result.videoUrl} autoPlay loop muted playsInline controls className="real tall" />
-                  ) : (
-                    <canvas ref={printCanvas} width={540} height={720} aria-label="Your pixel preview" />
-                  )}
+        <section className="stage" data-layout={layout}>
+          <div className="boothcol">
+            <Booth3D onTick={onTick} showRef={showRef} />
+            {showing && <ShowCaption phase={phase} live={live} gemini={mode === "gemini" && !!face?.jpeg} out={out} />}
+          </div>
+          <div className="sidecol" inert={layout !== "side"} aria-hidden={layout !== "side"}>
+        {step === "photo" && (
+            <section className="panel" data-p="photo">
+              <h2>First, your face</h2>
+              <p className="lede">A front-facing selfie works best. It stays on this device unless you use Gemini.</p>
+              <label
+                className={`drop ${over ? "over" : ""}`}
+                onDragEnter={(e) => { e.preventDefault(); setOver(true); }}
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+                onDragLeave={(e) => { e.preventDefault(); setOver(false); }}
+                onDrop={(e) => { e.preventDefault(); setOver(false); loadFile(e.dataTransfer.files[0]); }}
+              >
+                <FaceThumb face={face} />
+                <div>
+                  <b>{faceLabel.t}</b>
+                  <span>{faceLabel.s}</span>
                 </div>
-                <p className="cap">{sceneById(result.sceneId)!.name.toUpperCase()}</p>
-                <p className="meta">
-                  {sceneById(result.sceneId)!.move} · {result.out === "photo" ? "photo" : `${result.seconds}s video`} · {STYLES[result.style].name}
-                  {result.mode === "gemini" ? " · Gemini" : " · pixel preview"}
-                </p>
+                <input ref={fileRef} type="file" accept="image/*" hidden data-testid="file" onChange={(e) => loadFile(e.target.files?.[0])} />
+              </label>
+              <Webcam onShot={(c) => void applyImage(c)} onUnavailable={() => fileRef.current?.click()} />
+              <div className="actions">
+                <button className="btn ghost" type="button" onClick={useSample}>
+                  Use a sample face
+                </button>
+                <button className="btn primary" type="button" disabled={!face} onClick={() => go("scene")}>
+                  Next
+                </button>
               </div>
+            </section>
+          )}
+  
+          {step === "scene" && (
+            <section className="panel" data-p="scene">
+              <h2>Where in Cebu?</h2>
+              <p className="lede">Each place has its own move.</p>
+              <div className="scenes">
+                {SCENES.map((sc) => (
+                  <button key={sc.id} type="button" className="scene" aria-pressed={sc.id === sceneId} onClick={() => setSceneId(sc.id)} data-testid={`scene-${sc.id}`}>
+                    <canvas
+                      width={W * 2}
+                      height={H * 2}
+                      ref={(c) => {
+                        if (c) thumbs.current.set(sc.id, c);
+                        else thumbs.current.delete(sc.id);
+                      }}
+                    />
+                    <b>{sc.name}</b>
+                    <small>{sc.move}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="actions">
+                <button className="btn ghost" type="button" onClick={() => go("photo")}>Back</button>
+                <button className="btn primary" type="button" onClick={() => go("make")}>Next</button>
+              </div>
+            </section>
+          )}
+  
+          {step === "make" && (
+            <section className="panel" data-p="make">
+              <h2>Photo or video?</h2>
+              <p className="lede">You at {scene.name}: {scene.move.toLowerCase()}.</p>
+  
+              <div className="seg" role="group" aria-label="Output">
+                <button type="button" aria-pressed={out === "photo"} onClick={() => setOut("photo")}>Photo</button>
+                <button type="button" aria-pressed={out === "video"} onClick={() => setOut("video")}>Video</button>
+              </div>
+              {out === "video" && (
+                <>
+                  <p className="label">Length</p>
+                  <div className="seg" role="group" aria-label="Length">
+                    {VIDEO_MODEL.durations.map((s) => (
+                      <button key={s} type="button" aria-pressed={seconds === s} onClick={() => setSeconds(s)}>
+                        {s}s
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <p className="label">Style</p>
+              <div className="seg" role="group" aria-label="Style">
+                {STYLE_IDS.map((k) => (
+                  <button key={k} type="button" aria-pressed={style === k} onClick={() => setStyle(k)}>
+                    {STYLES[k].name}
+                  </button>
+                ))}
+              </div>
+              <p className="label">Made by</p>
+              <div className="seg" role="group" aria-label="Made by">
+                <button type="button" aria-pressed={mode === "free"} onClick={() => setMode("free")}>Free preview</button>
+                <button
+                  type="button"
+                  aria-pressed={mode === "gemini"}
+                  disabled={!face?.jpeg}
+                  onClick={() => (hasKey ? setMode("gemini") : setSettingsOpen(true))}
+                >
+                  Gemini
+                </button>
+              </div>
+  
+              {mode === "free" ? (
+                <p className="note">
+                  The free preview is drawn in your browser: pixel layers with a moving camera. {face && !face.jpeg ? "Gemini needs a real photo, not the sample face." : hasKey ? "" : "Add a Gemini key (top right) to make a real photo or video."}
+                </p>
+              ) : (
+                <>
+                  <p className="note">
+                    {out === "photo" ? `${IMAGE_MODEL.label} makes a 3:4 photo.` : `${VIDEO_MODEL.label} makes a ${seconds}s vertical video with sound.`} Estimated cost on your key: <b>{gemPrice}</b>. Image and video generation need a key with billing.
+                  </p>
+                  <label className="check">
+                    <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="consent" />
+                    <span>This is my photo, or I have permission to use it.</span>
+                  </label>
+                </>
+              )}
+  
+              <div className="actions">
+                <button className="btn ghost" type="button" onClick={() => go("scene")}>Back</button>
+                <button className="btn primary big" type="button" disabled={!canSnap} onClick={() => void snap()}>
+                  {out === "photo" ? "Snap it!" : "Roll it!"}
+                </button>
+              </div>
+            </section>
+          )}
+  
+          {step === "result" && result && (
+            <div className="result-wrap">
+              <div aria-live="polite">
+                <div className={`print ${printOut ? "out" : ""}`} data-testid="print">
+                  <p className="eyebrow">Your Cebu film</p>
+                  <p className="made">Made in DevFest Cebu.</p>
+                  <div className="media">
+                    {result.image ? (
+                      <img src={result.image} alt={`You at ${sceneById(result.sceneId)!.name}, made by Gemini`} className={result.style === "pixel" ? "" : "real"} />
+                    ) : result.videoUrl ? (
+                      <video ref={printVideo} src={result.videoUrl} autoPlay loop muted playsInline controls className="real tall" />
+                    ) : (
+                      <canvas ref={printCanvas} width={540} height={720} aria-label="Your pixel preview" />
+                    )}
+                  </div>
+                  <p className="cap">{sceneById(result.sceneId)!.name.toUpperCase()}</p>
+                  <p className="meta">
+                    {sceneById(result.sceneId)!.move} · {result.out === "photo" ? "photo" : `${result.seconds}s video`} · {STYLES[result.style].name}
+                    {result.mode === "gemini" ? " · Gemini" : " · pixel preview"}
+                  </p>
+                </div>
+              </div>
+              <section className="panel" data-p="result">
+              <h2>{result.out === "photo" ? "Your Cebu photo is ready!" : "Your Cebu clip is ready!"}</h2>
+              {result.fallback && <p className="warn" role="status">{result.fallback}</p>}
+              <p className="lede">
+                {result.mode === "gemini"
+                  ? `Made by ${result.out === "photo" ? IMAGE_MODEL.label : VIDEO_MODEL.label} from your face and the prompt below. It carries an invisible SynthID watermark.`
+                  : "This is a pixel preview made in your browser. With a Gemini key, the app sends the prompt below to Nano Banana for photos and to Gemini Omni for videos."}
+              </p>
+              <div className="actions">
+                <button className="btn primary" type="button" onClick={() => void save()} disabled={busySaving}>
+                  {result.out === "photo" ? "Save photo" : "Save video"}
+                </button>
+                <button className="btn" type="button" onClick={() => go("scene")}>Try another place</button>
+                <button className="btn ghost" type="button" onClick={() => go("photo")}>New face</button>
+              </div>
+              <div className="toast" role="status">{toast}</div>
+              <details>
+                <summary>The prompt for Gemini</summary>
+                <div className="prompt">
+                  <p className="model">{prompt.model}</p>
+                  <pre data-testid="prompt">{prompt.text}</pre>
+                  <button className="btn small" type="button" onClick={(e) => void copyPrompt(e.currentTarget)}>Copy</button>
+                </div>
+              </details>
+            </section>
             </div>
           )}
+  
+          </div>
         </section>
 
         {step === "start" && (
@@ -354,157 +554,6 @@ export function PhotoBooth() {
           </section>
         )}
 
-        {step === "photo" && (
-          <section className="panel" data-p="photo">
-            <h2>First, your face</h2>
-            <p className="lede">A front-facing selfie works best. It stays on this device unless you use Gemini.</p>
-            <label
-              className={`drop ${over ? "over" : ""}`}
-              onDragEnter={(e) => { e.preventDefault(); setOver(true); }}
-              onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-              onDragLeave={(e) => { e.preventDefault(); setOver(false); }}
-              onDrop={(e) => { e.preventDefault(); setOver(false); loadFile(e.dataTransfer.files[0]); }}
-            >
-              <FaceThumb face={face} />
-              <div>
-                <b>{faceLabel.t}</b>
-                <span>{faceLabel.s}</span>
-              </div>
-              <input ref={fileRef} type="file" accept="image/*" hidden data-testid="file" onChange={(e) => loadFile(e.target.files?.[0])} />
-            </label>
-            <Webcam onShot={(c) => void applyImage(c)} onUnavailable={() => fileRef.current?.click()} />
-            <div className="actions">
-              <button className="btn ghost" type="button" onClick={useSample}>
-                Use a sample face
-              </button>
-              <button className="btn primary" type="button" disabled={!face} onClick={() => go("scene")}>
-                Next
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === "scene" && (
-          <section className="panel" data-p="scene">
-            <h2>Where in Cebu?</h2>
-            <p className="lede">Each place has its own move.</p>
-            <div className="scenes">
-              {SCENES.map((sc) => (
-                <button key={sc.id} type="button" className="scene" aria-pressed={sc.id === sceneId} onClick={() => setSceneId(sc.id)} data-testid={`scene-${sc.id}`}>
-                  <canvas
-                    width={W * 2}
-                    height={H * 2}
-                    ref={(c) => {
-                      if (c) thumbs.current.set(sc.id, c);
-                      else thumbs.current.delete(sc.id);
-                    }}
-                  />
-                  <b>{sc.name}</b>
-                  <small>{sc.move}</small>
-                </button>
-              ))}
-            </div>
-            <div className="actions">
-              <button className="btn ghost" type="button" onClick={() => go("photo")}>Back</button>
-              <button className="btn primary" type="button" onClick={() => go("make")}>Next</button>
-            </div>
-          </section>
-        )}
-
-        {step === "make" && (
-          <section className="panel" data-p="make">
-            <h2>Photo or video?</h2>
-            <p className="lede">You at {scene.name}: {scene.move.toLowerCase()}.</p>
-
-            <div className="seg" role="group" aria-label="Output">
-              <button type="button" aria-pressed={out === "photo"} onClick={() => setOut("photo")}>Photo</button>
-              <button type="button" aria-pressed={out === "video"} onClick={() => setOut("video")}>Video</button>
-            </div>
-            {out === "video" && (
-              <>
-                <p className="label">Length</p>
-                <div className="seg" role="group" aria-label="Length">
-                  {VIDEO_MODEL.durations.map((s) => (
-                    <button key={s} type="button" aria-pressed={seconds === s} onClick={() => setSeconds(s)}>
-                      {s}s
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            <p className="label">Style</p>
-            <div className="seg" role="group" aria-label="Style">
-              {STYLE_IDS.map((k) => (
-                <button key={k} type="button" aria-pressed={style === k} onClick={() => setStyle(k)}>
-                  {STYLES[k].name}
-                </button>
-              ))}
-            </div>
-            <p className="label">Made by</p>
-            <div className="seg" role="group" aria-label="Made by">
-              <button type="button" aria-pressed={mode === "free"} onClick={() => setMode("free")}>Free preview</button>
-              <button
-                type="button"
-                aria-pressed={mode === "gemini"}
-                disabled={!face?.jpeg}
-                onClick={() => (hasKey ? setMode("gemini") : setSettingsOpen(true))}
-              >
-                Gemini
-              </button>
-            </div>
-
-            {mode === "free" ? (
-              <p className="note">
-                The free preview is drawn in your browser: pixel layers with a moving camera. {face && !face.jpeg ? "Gemini needs a real photo, not the sample face." : hasKey ? "" : "Add a Gemini key (top right) to make a real photo or video."}
-              </p>
-            ) : (
-              <>
-                <p className="note">
-                  {out === "photo" ? `${IMAGE_MODEL.label} makes a 3:4 photo.` : `${VIDEO_MODEL.label} makes a ${seconds}s vertical video with sound.`} Estimated cost on your key: <b>{gemPrice}</b>. Image and video generation need a key with billing.
-                </p>
-                <label className="check">
-                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="consent" />
-                  <span>This is my photo, or I have permission to use it.</span>
-                </label>
-              </>
-            )}
-
-            <div className="actions">
-              <button className="btn ghost" type="button" onClick={() => go("scene")}>Back</button>
-              <button className="btn primary big" type="button" disabled={!canSnap} onClick={() => void snap()}>
-                {out === "photo" ? "Snap it!" : "Roll it!"}
-              </button>
-            </div>
-          </section>
-        )}
-
-        {step === "result" && result && (
-          <section className="panel" data-p="result">
-            <h2>{result.out === "photo" ? "Your Cebu photo is ready!" : "Your Cebu clip is ready!"}</h2>
-            {result.fallback && <p className="warn" role="status">{result.fallback}</p>}
-            <p className="lede">
-              {result.mode === "gemini"
-                ? `Made by ${result.out === "photo" ? IMAGE_MODEL.label : VIDEO_MODEL.label} from your face and the prompt below. It carries an invisible SynthID watermark.`
-                : "This is a pixel preview made in your browser. With a Gemini key, the app sends the prompt below to Nano Banana for photos and to Gemini Omni for videos."}
-            </p>
-            <div className="actions">
-              <button className="btn primary" type="button" onClick={() => void save()} disabled={busySaving}>
-                {result.out === "photo" ? "Save photo" : "Save video"}
-              </button>
-              <button className="btn" type="button" onClick={() => go("scene")}>Try another place</button>
-              <button className="btn ghost" type="button" onClick={() => go("photo")}>New face</button>
-            </div>
-            <div className="toast" role="status">{toast}</div>
-            <details>
-              <summary>The prompt for Gemini</summary>
-              <div className="prompt">
-                <p className="model">{prompt.model}</p>
-                <pre data-testid="prompt">{prompt.text}</pre>
-                <button className="btn small" type="button" onClick={(e) => void copyPrompt(e.currentTarget)}>Copy</button>
-              </div>
-            </details>
-          </section>
-        )}
         {step !== "result" && toast && <div className="toast text-center">{toast}</div>}
       </div>
 
@@ -535,6 +584,80 @@ export function PhotoBooth() {
         </div>
       )}
     </>
+  );
+}
+
+/** The picture on the strip that slides out of the booth: a little white-bordered print. */
+async function paperFor(r: Result, face: HTMLCanvasElement | null): Promise<HTMLCanvasElement> {
+  const c = makeCanvas(300, 400);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#fffdf8";
+  g.fillRect(0, 0, 300, 400);
+  const x = 16, y = 16, w = 268, h = 330;
+  const cover = (src: CanvasImageSource, sw: number, sh: number) => {
+    const k = Math.max(w / sw, h / sh);
+    g.save();
+    g.beginPath();
+    g.rect(x, y, w, h);
+    g.clip();
+    g.drawImage(src, x + (w - sw * k) / 2, y + (h - sh * k) / 2, sw * k, sh * k);
+    g.restore();
+  };
+  try {
+    if (r.imageEl) cover(r.imageEl, r.imageEl.naturalWidth, r.imageEl.naturalHeight);
+    else if (r.videoUrl) {
+      const v = document.createElement("video");
+      v.muted = true;
+      v.src = r.videoUrl;
+      await new Promise<void>((res) => {
+        v.onloadeddata = () => { v.currentTime = Math.min(1, v.duration / 2 || 0); };
+        v.onseeked = () => res();
+        v.onerror = () => res();
+        setTimeout(res, 2000);
+      });
+      if (v.videoWidth) cover(v, v.videoWidth, v.videoHeight);
+    } else {
+      const sc = sceneById(r.sceneId)!;
+      const tmp = makeCanvas(W * 4, H * 4);
+      composeScene(ctx2d(tmp), sc, sc.still, { face });
+      cover(tmp, tmp.width, tmp.height);
+    }
+  } catch { /* leave the print blank */ }
+  g.fillStyle = "#23212b";
+  g.font = "bold 20px Georgia, serif";
+  g.textAlign = "center";
+  g.fillText("Made in DevFest Cebu.", 150, 378);
+  return c;
+}
+
+/** Status line and progress under the booth during the show. */
+function ShowCaption({ phase, live, gemini, out }: { phase: Phase; live: React.RefObject<Live>; gemini: boolean; out: Output }) {
+  const [, tick] = useState(0);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const a = setInterval(() => tick((n) => n + 1), 200);
+    const b = setInterval(() => setI((n) => n + 1), 2600);
+    return () => { clearInterval(a); clearInterval(b); };
+  }, []);
+  useEffect(() => setI(0), [phase]);
+  const lines =
+    phase === "count" ? SHOW_LINES.count
+    : phase === "print" ? ["Printing your film..."]
+    : !gemini ? SHOW_LINES.free
+    : out === "photo" ? SHOW_LINES.photo : SHOW_LINES.video;
+  const line = lines[Math.min(i, lines.length - 1)]!;
+  const pct = Math.round(Math.max(0, Math.min(1, live.current.progress)) * 100);
+  const showBar = phase === "gen" || phase === "dev" || phase === "print";
+  return (
+    <div className="showcap" role="status" aria-live="polite">
+      <p key={line} className="showline">{line}</p>
+      {showBar && (
+        <div className="showbar" aria-hidden="true">
+          <span style={{ width: `${phase === "print" ? 100 : pct}%` }} />
+        </div>
+      )}
+      {phase === "gen" && out === "video" && <p className="showhint">Videos take a minute or two. Keep this tab open.</p>}
+    </div>
   );
 }
 
@@ -614,8 +737,17 @@ function drawScreen(sg: G, t: number, L: Live, video: HTMLVideoElement | null) {
     composeScene(sg, rs, r.out === "video" ? (t - L.t0) % r.seconds : rs.still, { face: L.face?.small ?? null });
     return;
   }
+  if (L.phase === "print") {
+    rect(sg, 0, 0, W, H, "#1d1f2b");
+    for (let y = 0; y < H; y += 3) rect(sg, 0, y, W, 1, "#23263a");
+    centerText(sg, "PRINTING", 44, 2, "#7ef0e0");
+    const k = Math.floor(t * 6) % 4;
+    for (let i = 0; i < 3; i++) rect(sg, 33 + i * 9, 66, 6, 6, i < k ? "#ffcf4a" : "#4a4760");
+    centerText(sg, "TAKE IT!", 90, 1, "#fffdf8");
+    return;
+  }
   if ((L.step === "scene" || L.step === "make") && L.face) {
-    composeScene(sg, sc, t % 6, { face: L.face.small });
+    composeScene(sg, sc, t % 6, { face: null });
     rect(sg, 0, H - 16, W, 16, "#23212b");
     centerText(sg, "READY?", H - 13, 2, "#ffd56b");
     return;

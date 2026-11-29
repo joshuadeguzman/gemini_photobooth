@@ -10,14 +10,27 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { H, W, ctx2d, makeCanvas, rect, text, textW } from "@/lib/pixel";
 
+/** What the booth should be doing right now. The parent mutates this; the loop reads it. */
+export interface BoothShow {
+  /** Countdown: bulbs chase faster and the LED blinks. */
+  fast: boolean;
+  /** Generating: lights flicker inside the booth and the curtain glows. */
+  glow: boolean;
+  /** Show mode: the camera moves in closer. */
+  zoom: boolean;
+  /** Print slide-out progress 0..1, or -1 for no print. */
+  print: number;
+  /** The picture on the printed strip (3:4). */
+  paper: HTMLCanvasElement | null;
+}
+
 export interface BoothProps {
   /** Draw the booth screen (90x120). Also a good place to animate other canvases. */
   onTick: (screen: CanvasRenderingContext2D, t: number) => void;
-  /** True during the countdown: bulbs chase faster and the LED blinks. */
-  fastRef: React.RefObject<boolean>;
+  showRef: React.RefObject<BoothShow>;
 }
 
-export function Booth3D({ onTick, fastRef }: BoothProps) {
+export function Booth3D({ onTick, showRef }: BoothProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const cvRef = useRef<HTMLCanvasElement>(null);
   const tickRef = useRef(onTick);
@@ -38,6 +51,7 @@ export function Booth3D({ onTick, fastRef }: BoothProps) {
     }
     renderer.setPixelRatio(1);
     renderer.setClearColor(0x000000, 0);
+    renderer.localClippingEnabled = true;
 
     const scene = new THREE.Scene();
     const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
@@ -66,7 +80,8 @@ export function Booth3D({ onTick, fastRef }: BoothProps) {
     };
 
     B(4.6, 0.25, 2.6, M(0xe7dfcf), 0.6, 0.12, 0);
-    B(2.6, 3.7, 1.8, M(0xffcf4a), 0, 2.1, 0);
+    const bodyMat = M(0xffcf4a);
+    B(2.6, 3.7, 1.8, bodyMat, 0, 2.1, 0);
     B(2.7, 0.2, 1.9, M(0x2ec4b6), 0, 0.33, 0);
     B(2.7, 0.2, 1.9, M(0x2ec4b6), 0, 3.95, 0);
     B(1.62, 2.06, 0.08, M(0x23212b), 0, 2.35, 0.92);
@@ -124,7 +139,37 @@ export function Booth3D({ onTick, fastRef }: BoothProps) {
     B(0.12, 3.9, 0.12, M(0x23212b), 2.95, 2.2, -0.7);
     B(1.6, 0.1, 0.1, M(0x23212b), 2.2, 4.1, -0.7);
     const slats: THREE.Mesh[] = [];
-    for (let i = 0; i < 9; i++) slats.push(B(0.17, 3.5, 0.08, M(i % 2 ? 0xd63a5e : 0xef476f), 1.55 + i * 0.16, 2.3, -0.62));
+    const slatMats: THREE.MeshLambertMaterial[] = [];
+    for (let i = 0; i < 9; i++) {
+      const m = M(i % 2 ? 0xd63a5e : 0xef476f);
+      slatMats.push(m);
+      slats.push(B(0.17, 3.5, 0.08, m, 1.55 + i * 0.16, 2.3, -0.62));
+    }
+
+    // Lights inside the booth and in front of the screen. Off until the show starts.
+    const inside = new THREE.PointLight(0xffd1e6, 0, 7, 1.4);
+    inside.position.set(2.2, 2.6, 0.3);
+    G.add(inside);
+    const screenGlow = new THREE.PointLight(0x9fe8ff, 0, 5, 1.6);
+    screenGlow.position.set(0, 2.4, 1.9);
+    G.add(screenGlow);
+
+    // The printed strip: slides out of the slot. Clipped so the part still inside the booth is hidden.
+    let paperTex: THREE.CanvasTexture | null = null;
+    const clip = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.93);
+    const paperMat = new THREE.MeshBasicMaterial({ color: 0xfffdf8, side: THREE.DoubleSide, clippingPlanes: [clip] });
+    const PW = 1.02, PH = 1.36;
+    const paperGeo = new THREE.PlaneGeometry(PW, PH);
+    paperGeo.translate(0, -PH / 2, 0); // top edge at the pivot
+    const paper = new THREE.Mesh(paperGeo, paperMat);
+    const paperPivot = new THREE.Group();
+    paperPivot.position.set(0, 0.95, 0.93);
+    paperPivot.rotation.x = -0.6; // hangs down and out over the front of the base
+    paperPivot.add(paper);
+    paperPivot.visible = false;
+    G.add(paperPivot);
+    let paperSrc: HTMLCanvasElement | null = null;
+    disposables.push(paperGeo, paperMat);
     B(0.8, 0.12, 0.8, M(0x3a86ff), 2.2, 0.85, -0.4);
     B(0.12, 0.7, 0.12, M(0x23212b), 2.2, 0.45, -0.4);
 
@@ -150,13 +195,47 @@ export function Booth3D({ onTick, fastRef }: BoothProps) {
     cv.addEventListener("pointercancel", up);
 
     let raf = 0, last = 0;
+    const camRest = new THREE.Vector3(0, 2.7, 12.5), camClose = new THREE.Vector3(0, 2.2, 11.2);
+    const camGoal = new THREE.Vector3();
     const loop = (ms: number) => {
       const t = ms / 1000;
-      rot += (rotT + (drag ? 0 : Math.sin(t * 0.5) * 0.12) - rot) * 0.08;
+      const show = showRef.current;
+      // In show mode the booth faces you; otherwise it idles and can be dragged.
+      const goal = show.zoom ? Math.sin(t * 0.6) * 0.05 : rotT + (drag ? 0 : Math.sin(t * 0.5) * 0.12);
+      rot += (goal - rot) * 0.08;
       G.rotation.y = rot;
-      const fast = fastRef.current;
+      camGoal.copy(show.zoom ? camClose : camRest);
+      cam.position.lerp(camGoal, 0.05);
+      cam.lookAt(0, show.zoom ? 2.15 : 2.3, 0);
+
+      // Flickering lights inside the booth while it "develops".
+      const flick = show.glow ? 0.55 + 0.45 * Math.abs(Math.sin(t * 23) * Math.sin(t * 7.3 + 1.7)) : 0;
+      inside.intensity = show.glow ? 6 * flick : show.fast ? 2.5 : 0;
+      screenGlow.intensity = show.glow ? 3 + 2 * Math.sin(t * 9) : show.fast ? 3 : 0;
+      slatMats.forEach((m) => m.emissive.setRGB(0.55 * flick, 0.12 * flick, 0.25 * flick));
+      bodyMat.emissive.setRGB(0.18 * flick, 0.12 * flick, 0);
+
+      // The print.
+      if (show.print >= 0 && show.paper) {
+        if (paperSrc !== show.paper) {
+          // A new picture can have a different size, so it needs a new texture.
+          paperSrc = show.paper;
+          paperTex?.dispose();
+          paperTex = new THREE.CanvasTexture(show.paper);
+          paperTex.colorSpace = THREE.SRGBColorSpace;
+          paperMat.map = paperTex;
+          paperMat.color.setHex(0xffffff);
+          paperMat.needsUpdate = true;
+        }
+        paperPivot.visible = true;
+        const p = 1 - Math.pow(1 - Math.min(1, show.print), 3);
+        paper.position.y = (1 - p) * PH; // starts tucked inside, slides out
+      } else {
+        paperPivot.visible = false;
+      }
+      const fast = show.fast || show.glow;
       bulbs.forEach((m, i) => m.color.setHex((Math.floor(t * (fast ? 10 : 3)) + i) % 3 === 0 ? 0xfff3b0 : 0xc9a227));
-      ledMat.color.setHex(fast && Math.floor(t * 6) % 2 ? 0xffffff : 0xef476f);
+      ledMat.color.setHex(fast && Math.floor(t * (show.glow ? 12 : 6)) % 2 ? 0xffffff : 0xef476f);
       slats.forEach((s, i) => (s.position.z = -0.62 + Math.sin(t * 1.6 + i * 0.7) * 0.04));
       if (ms - last > 66) {
         last = ms;
@@ -177,10 +256,11 @@ export function Booth3D({ onTick, fastRef }: BoothProps) {
       cv.removeEventListener("pointercancel", up);
       disposables.forEach((d) => d.dispose());
       stex.dispose();
+      paperTex?.dispose();
       mtex.dispose();
       renderer.dispose();
     };
-  }, [fastRef]);
+  }, [showRef]);
 
   return (
     <div className="boothbox" ref={boxRef}>

@@ -75,3 +75,26 @@ If WebGL is missing, it falls back to the flat version. That version places each
 - **Parallax.** Each layer's zoom and pan scale with its `depth`. Offsets are clamped so a full-width layer never shows its edge.
 
 In both versions, the same function draws the booth screen (90x120), the scene cards (180x240), the print (360x480), the PNG export (720x960) and the WebM/MP4 recording (540x720).
+
+## The booth show
+
+The stage has three layouts, set by `data-layout` on `.stage`:
+
+| Layout | When | What you see |
+|---|---|---|
+| `start` | Start screen | The booth is centred. |
+| `side` | Face, place, style, result | The booth slides to the left (40%) and the step panel glides in on the right. On phones they stack. |
+| `show` | After "Snap it!" until the print is out | The booth grows to 80% of the screen height in the middle. |
+
+The show plays in this order:
+
+1. **Countdown.** The screen shows 3, 2, 1 and the marquee bulbs race.
+2. **Flash.**
+3. **Developing or filming.**
+   - Point lights inside the booth flicker, and the curtain and body glow (emissive).
+   - The screen shows a progress bar, with status lines under the booth.
+   - In free mode this lasts about 2.6 s. In Gemini mode it lasts as long as the real call.
+4. **Printing.** A 3D strip with the result slides out of the slot. It is clipped so the part still inside the booth stays hidden.
+5. **Result.** The booth slides back to the left and the print card lands beside it.
+
+The parent drives the booth through a mutable `BoothShow` ref (`fast`, `glow`, `zoom`, `print`, `paper`), so the render loop never re-subscribes. Timings are in `SHOW` in `PhotoBooth.tsx`. The place cards show a plain silhouette hero. Your face appears only in the result.

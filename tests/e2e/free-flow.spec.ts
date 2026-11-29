@@ -46,7 +46,7 @@ test("free mode: face -> place -> video -> print -> save", async ({ page }) => {
   await page.getByRole("button", { name: "Roll it!" }).click();
 
   // 4. print
-  await expect(page.getByRole("heading", { name: "Your Cebu clip is ready!" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Your Cebu clip is ready!" })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId("print")).toHaveClass(/out/);
   await expect(page.getByTestId("print")).toContainText("MOALBOAL");
   await page.getByText("The prompt for Gemini").click();

@@ -34,7 +34,7 @@ test("gemini mode (mocked): consent, key header, photo, then video with cost con
   await page.getByTestId("consent").check();
   await snap.click();
 
-  await expect(page.getByRole("heading", { name: "Your Cebu photo is ready!" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Your Cebu photo is ready!" })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId("print").locator("img")).toBeVisible();
   expect(seen[0]!.key).toBe(KEY);
   expect(seen[0]!.body).toMatchObject({ sceneId: "leah", style: "pixel", consent: true });
@@ -49,7 +49,7 @@ test("gemini mode (mocked): consent, key header, photo, then video with cost con
   await expect(dialog).toContainText("$0.28");
   await dialog.getByRole("button", { name: "Make it" }).click();
 
-  await expect(page.getByRole("heading", { name: "Your Cebu clip is ready!" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Your Cebu clip is ready!" })).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId("print").locator("video")).toHaveCount(1);
   expect(seen[1]!.body).toMatchObject({ seconds: 4, costConfirmed: true, consent: true });
   expect(polls).toBe(2);
