@@ -21,7 +21,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap" />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer style={{ textAlign: "center", padding: "1.5rem 1rem", fontSize: "0.875rem", opacity: 0.8 }}>
+          © 2026 Gemini Photobooth. Made at DevFest Cebu.
+        </footer>
+      </body>
     </html>
   );
 }
