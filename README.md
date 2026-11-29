@@ -75,7 +75,7 @@ Films in `gallery/` are committed and bundled with the deployment. They show rea
 
 ## Deploy to Vercel
 
-1. Import the repo in Vercel. Every push to `main` deploys to production, and every pull request gets its own preview URL.
+1. Import the repo in Vercel. Only `main` deploys, to production, so a merge is a deploy. Other branches and pull requests don't create preview deployments (`vercel.json`), which keeps busy agent branches from using up the Hobby plan's 100 deployments a day.
 2. **Add a Blob store.** In the project, open Storage, then create a Blob store. It is connected to the project for you.
    - Vercel connects it keyless (OIDC) and sets `BLOB_STORE_ID`. An older `BLOB_READ_WRITE_TOKEN` works too.
    - On serverless, each request can land on a different instance, and the file system is read-only. So video jobs and "Add to gallery" films live in Blob there.
