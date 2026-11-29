@@ -13,7 +13,7 @@ import { IMAGE_MODEL, LIMITS, OUTPUTS, VIDEO_MODEL, estimateVideoUsd, formatUsd 
 import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo, type FreeInfo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
-import { isMuted, setMuted, sfx, startDeveloping } from "@/lib/client/sfx";
+import { sfx, startDeveloping } from "@/lib/client/sfx";
 import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
 import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
@@ -92,9 +92,6 @@ export function PhotoBooth() {
   const [over, setOver] = useState(false);
   const [busySaving, setBusySaving] = useState(false);
   const [shared, setShared] = useState<"no" | "asking" | "saving" | "done">("no");
-
-  const [muted, setMutedState] = useState(false);
-  useEffect(() => setMutedState(isMuted()), []);
 
   // Button sounds, from one place: places/styles chirp, Back goes down, everything else blips.
   // The Snap/Roll button stays quiet because the countdown makes its own sounds.
@@ -435,16 +432,6 @@ export function PhotoBooth() {
                 ))}
               </ol>
             )}
-            <button
-              className="btn small ghost"
-              type="button"
-              data-sfx="none"
-              aria-pressed={!muted}
-              aria-label={muted ? "Turn sound on" : "Turn sound off"}
-              onClick={() => { setMuted(!muted); setMutedState(!muted); if (muted) sfx.blip(); }}
-            >
-              {muted ? "♪ Off" : "♪ On"}
-            </button>
             <a className="btn small ghost" href="/gallery">Films</a>
             <button className="btn small" type="button" onClick={() => setSettingsOpen(true)} aria-label="Settings and Gemini key">
               {hasKey ? "Key ✓" : "Key"}
