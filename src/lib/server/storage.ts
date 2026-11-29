@@ -128,7 +128,8 @@ export async function listBlobFilms(): Promise<BlobFilm[]> {
   do {
     const page = await list({ prefix: "gallery/", cursor, limit: 1000 });
     for (const b of page.blobs) {
-      const file = b.pathname.slice("gallery/".length);
+      // Blob adds "-<random>" before ".mp4"; drop it so the name parses like a local film.
+      const file = b.pathname.slice("gallery/".length).replace(/-[A-Za-z0-9]{20,}(\.mp4)$/, "$1");
       if (file.endsWith(".mp4")) out.push({ file, url: b.url, uploadedAt: new Date(b.uploadedAt).getTime() });
     }
     cursor = page.hasMore ? page.cursor : undefined;
@@ -136,8 +137,12 @@ export async function listBlobFilms(): Promise<BlobFilm[]> {
   return out;
 }
 
-/** Copy a finished job video into the gallery (Blob to Blob, nothing passes through us). */
+/**
+ * Copy a finished job video into the gallery (Blob to Blob, nothing passes through us).
+ * A random suffix keeps the public URL unguessable: the name alone (place, style,
+ * time) would let someone find films without going through the passcode gate.
+ */
 export async function copyJobToGallery(videoUrl: string, file: string): Promise<string> {
-  const r = await copy(videoUrl, `gallery/${file}`, { access: "public", addRandomSuffix: false, contentType: "video/mp4" });
+  const r = await copy(videoUrl, `gallery/${file}`, { access: "public", addRandomSuffix: true, contentType: "video/mp4" });
   return r.url;
 }
