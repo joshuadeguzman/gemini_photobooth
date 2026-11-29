@@ -480,9 +480,6 @@ export function PhotoBooth() {
               </label>
               <Webcam onShot={(c) => void applyImage(c)} onUnavailable={() => fileRef.current?.click()} />
               <div className="actions">
-                <button className="btn ghost" type="button" onClick={useSample}>
-                  Use a sample face
-                </button>
                 <button className="btn primary" type="button" disabled={!face} onClick={() => go("scene")}>
                   Next
                 </button>
