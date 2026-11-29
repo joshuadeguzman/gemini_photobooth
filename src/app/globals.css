@@ -246,7 +246,7 @@ button, input, select { font: inherit; color: inherit; }
    Big, in its own left column, vertically centred against the booth and text,
    so people at the back of the line can scan it from a projector or TV. */
 @layer components {
-  .main.start-grid { display: grid; grid-template-columns: clamp(280px, 30%, 420px) minmax(0, 1fr); grid-template-areas: "qr stage" "qr panel";
+  .main.start-grid { display: grid; grid-template-columns: clamp(220px, 30%, 420px) minmax(0, 1fr); grid-template-areas: "qr stage" "qr panel";
     column-gap: clamp(32px, 4vw, 72px); align-content: center; align-items: center; }
   .start-grid > .qrcard { grid-area: qr; }
   .start-grid > .stage { grid-area: stage; }
@@ -261,7 +261,7 @@ button, input, select { font: inherit; color: inherit; }
   .qr-cap { font-family: var(--font-pixel); font-size: clamp(16px, 1.3vw, 22px); line-height: 1.2; margin: 12px 0 0; }
 }
 @keyframes qr-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(-2deg); } }
-@media (max-width: 1100px) {
+@media (max-width: 860px) {
   .main.start-grid { display: flex; }
   .qrcard { display: none; }
 }
