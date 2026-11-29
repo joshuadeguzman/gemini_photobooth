@@ -31,7 +31,7 @@ export async function POST(req: Request): Promise<Response> {
     const source = job?.videoPath ?? job?.videoUrl;
     if (!job || !source) return Response.json({ error: "missing" }, { status: 404 });
     if (job.galleryFile) return Response.json({ file: job.galleryFile }, { status: 200 }); // already added
-    const file = newFileName(sceneB.id, styleB as StyleId);
+    const file = newFileName(sceneB.id, styleB as StyleId, new Date(), job.blurhash);
     await copyJobToGallery(source, file);
     await saveJob({ ...job, galleryFile: file });
     return Response.json({ file }, { status: 201 });

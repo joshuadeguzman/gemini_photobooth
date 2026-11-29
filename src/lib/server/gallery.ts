@@ -4,6 +4,7 @@ import path from "node:path";
 import { STYLES, type StyleId } from "@/config/prompts";
 import { sceneById } from "@/scenes";
 import { listBlobFilms } from "./storage";
+import { splitBlurhash, withBlurhash } from "@/lib/filmName";
 
 /**
  * The gallery is a plain folder of MP4s (default ./gallery, or GALLERY_DIR).
@@ -17,6 +18,8 @@ export const GALLERY_MAX_BYTES = 40 * 1024 * 1024;
 
 export interface GalleryItem {
   file: string;
+  /** Blurry preview shown while the film loads, if the name carries one. */
+  blurhash: string | null;
   url: string;
   sceneId: string;
   place: string;
@@ -29,7 +32,7 @@ const NAME = /^pixel-booth-([a-z0-9-]+?)-(pixel|real|comic)(?:-[a-z0-9-]+)?\.mp4
 
 /** Only names we generate or accept: no paths, no dots tricks. */
 export function isSafeName(name: string): boolean {
-  return /^[A-Za-z0-9-]+\.mp4$/.test(name) && name.length <= 140;
+  return /^[A-Za-z0-9_-]+\.mp4$/.test(name) && !name.startsWith("-") && name.length <= 180;
 }
 
 export function parseName(file: string): { sceneId: string; style: StyleId } | null {
@@ -51,11 +54,13 @@ export function stampOf(file: string): number | null {
 }
 
 function toItem(file: string, url: string, fileTime: number): GalleryItem {
-  const addedAt = stampOf(file) ?? fileTime;
-  const meta = parseName(file);
+  const { name: plain, blurhash } = splitBlurhash(file);
+  const addedAt = stampOf(plain) ?? fileTime;
+  const meta = parseName(plain);
   const scene = meta ? sceneById(meta.sceneId) : undefined;
   return {
     file,
+    blurhash,
     url,
     sceneId: scene?.id ?? "cebu",
     place: scene?.name ?? "Cebu",
@@ -92,8 +97,8 @@ async function listDiskFilms(): Promise<GalleryItem[]> {
   return items;
 }
 
-export function newFileName(sceneId: string, style: StyleId, now = new Date()): string {
+export function newFileName(sceneId: string, style: StyleId, now = new Date(), blurhash?: string | null): string {
   const p = (n: number) => String(n).padStart(2, "0");
   const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
-  return `pixel-booth-${sceneId}-${style}-${stamp}.mp4`;
+  return withBlurhash(`pixel-booth-${sceneId}-${style}-${stamp}.mp4`, blurhash);
 }

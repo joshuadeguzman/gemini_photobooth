@@ -20,7 +20,10 @@ vi.mock("@vercel/blob", () => ({
 }));
 
 /* Compression is tested on its own (compress.test.ts); skip ffmpeg here. */
-vi.mock("@/lib/server/compress", () => ({ compressVideo: async (v: Buffer) => ({ video: v, compressed: false }) }));
+vi.mock("@/lib/server/compress", () => ({
+  compressVideo: async (v: Buffer) => ({ video: v, compressed: false }),
+  blurhashOf: async () => "LEHV6nWB2yk8pyo0adR*.7kCMdnj",
+}));
 
 /* waitUntil: collect the background work so tests can await it. */
 const pending: Promise<unknown>[] = [];
@@ -65,6 +68,7 @@ for (const mode of ["memory", "blob"] as const) {
       expect(await runningJobFor(args.clientId)).toBeNull(); // lock released
       if (mode === "blob") {
         expect(done?.videoUrl).toMatch(/^https:\/\/blob\.test\/jobs\/.*-RAND\.mp4$/);
+        expect(done?.blurhash).toBe("LEHV6nWB2yk8pyo0adR*.7kCMdnj"); // preview kept for the gallery
         expect(JSON.stringify(done)).not.toContain(args.key); // key never stored
       } else {
         expect(takeMemoryVideo(job.id)?.toString()).toBe("MP4DATA");

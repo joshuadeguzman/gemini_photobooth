@@ -65,7 +65,9 @@ Open **`/gallery`** to see every film in a gallery grid: "Made in DevFest Cebu."
 To add films:
 
 - **From the booth.** After a Gemini video, tap **Add to gallery**. You will be asked to confirm, because the film plays for everyone at the event.
-- **By hand.** Drop MP4s in `gallery/`, named `pixel-booth-<place>-<style>[-anything].mp4`. This is the name the Save button already uses.
+- **By hand.** Drop MP4s in `gallery/`, named `pixel-booth-<place>-<style>[-anything].mp4` (the name the Save button already uses). Then run `npm run gallery:blurhash` to give them a loading preview, and commit.
+
+While a film loads, its card shows a soft **BlurHash** preview of the film's first frame, then the film fades in over it. The 28-character hash is made from one frame when the video is finished and is stored inside the file name, base64url-encoded (see `src/lib/filmName.ts`). So the gallery gets every preview from the file listing, with no extra storage reads.
 
 The page reads the folder on every visit, so new films show up right away.
 

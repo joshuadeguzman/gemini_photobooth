@@ -8,10 +8,14 @@
 import Link from "next/link";
 import { fetchInPieces } from "@/lib/client/api";
 import { downloadBlob } from "@/lib/client/exporter";
+import { splitBlurhash } from "@/lib/filmName";
+import { decode } from "blurhash";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface Film {
   file: string;
+  /** Blurry preview shown instantly while the film loads. */
+  blurhash: string | null;
   url: string;
   place: string;
   move: string;
@@ -31,11 +35,38 @@ function useReducedMotion(): boolean {
   return r;
 }
 
+/**
+ * Turn a BlurHash into a small image for the video's poster. Decoded after the
+ * page mounts: the server has no canvas, and React keeps server-rendered
+ * attributes as they are, so it must not be computed during the first render.
+ */
+function usePoster(blurhash: string | null): string | undefined {
+  const [url, setUrl] = useState<string | undefined>();
+  useEffect(() => {
+    if (!blurhash) return;
+    try {
+      const w = 27, h = 48;
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const g = c.getContext("2d")!;
+      const img = g.createImageData(w, h);
+      img.data.set(decode(blurhash, w, h));
+      g.putImageData(img, 0, 0);
+      setUrl(c.toDataURL("image/png"));
+    } catch {
+      /* no preview */
+    }
+  }, [blurhash]);
+  return url;
+}
+
 /** Save a film to the device. Fetches it in pieces, so any size works. */
 async function downloadFilm(film: Film): Promise<void> {
   const blob = await fetchInPieces(film.url);
   // Friendly name without the storage suffix: pixel-booth-kawasan-pixel.mp4
-  const name = film.file.replace(/-[A-Za-z0-9]{16,}(\.mp4)$/, "$1").replace(/-\d{8}-\d{4,6}(\.mp4)$/, "$1");
+  const plain = splitBlurhash(film.file.replace(/(-bh[A-Za-z0-9_-]{38})-[A-Za-z0-9]{16,}(\.mp4)$/, "$1$2")).name;
+  const name = plain.replace(/-[A-Za-z0-9]{16,}(\.mp4)$/, "$1").replace(/-\d{8}-\d{4,6}(\.mp4)$/, "$1");
   downloadBlob(blob, name);
 }
 
@@ -60,6 +91,8 @@ function DownloadButton({ film, className }: { film: Film; className: string }) 
 
 function FilmCard({ film, index, onOpen, still }: { film: Film; index: number; onOpen: () => void; still: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const poster = usePoster(film.blurhash);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const v = ref.current;
     if (!v || still) return;
@@ -77,7 +110,20 @@ function FilmCard({ film, index, onOpen, still }: { film: Film; index: number; o
   return (
     <li className="film" style={{ animationDelay: `${Math.min(index, 12) * 60}ms` }}>
       <div className="film-frame" onClick={onOpen}>
-        <video ref={ref} src={`${film.url}#t=0.6`} muted loop playsInline preload="metadata" aria-hidden="true" />
+        {/* The blurry preview shows at once; the film fades in over it when its first frame is ready. */}
+        <span className="film-blur" style={poster ? { backgroundImage: `url(${poster})` } : undefined} aria-hidden="true" />
+        <video
+          ref={ref}
+          src={`${film.url}#t=0.6`}
+          poster={poster}
+          className={ready ? "ready" : ""}
+          onLoadedData={() => setReady(true)}
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-hidden="true"
+        />
         {/* Appear on hover (always shown on touch screens). */}
         <span className="film-actions">
           <button type="button" className="btn small primary" aria-label={`Play the ${film.place} film with sound`} onClick={(e) => { e.stopPropagation(); onOpen(); }}>

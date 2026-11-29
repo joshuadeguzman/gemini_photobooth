@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { waitUntil } from "@vercel/functions";
 import { LIMITS, VIDEO_MODEL } from "@/config/models";
-import { compressVideo } from "./compress";
+import { blurhashOf, compressVideo } from "./compress";
 import { classifyError, client, logGeminiError, type ErrorKind } from "./gemini";
 import { forgetMemoryJobsOlderThan, loadJob, lockFor, saveJob, saveVideo, setLock, type JobRecord } from "./storage";
 
@@ -110,7 +110,8 @@ export async function startVideoJob(a: StartArgs): Promise<VideoJob> {
       // ~60% smaller at the same visible quality; keeps the original if anything fails.
       const small = await compressVideo(video);
       const stored = await saveVideo(job.id, small.video, small.compressed ? "video/mp4" : mimeType);
-      await finish({ status: "done", mimeType, videoPath: stored?.path, videoUrl: stored?.url });
+      const blurhash = (await blurhashOf(small.video)) ?? undefined;
+      await finish({ status: "done", mimeType, videoPath: stored?.path, videoUrl: stored?.url, blurhash });
     } finally {
       clearTimeout(timer);
     }

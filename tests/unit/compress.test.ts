@@ -23,3 +23,18 @@ describe("video compression", () => {
     expect(video).toBe(junk);
   }, 30_000);
 });
+
+import { blurhashOf } from "@/lib/server/compress";
+import { isBlurhashValid } from "blurhash";
+
+describe("film previews", () => {
+  it.runIf(Boolean(film))("makes a valid BlurHash from a real film", async () => {
+    const bh = await blurhashOf(readFileSync(`gallery/${film}`));
+    expect(bh).not.toBeNull();
+    expect(isBlurhashValid(bh!).result).toBe(true);
+    expect(bh).toHaveLength(28);
+  }, 30_000);
+  it("returns null for junk", async () => {
+    expect(await blurhashOf(Buffer.from("nope"))).toBeNull();
+  }, 30_000);
+});

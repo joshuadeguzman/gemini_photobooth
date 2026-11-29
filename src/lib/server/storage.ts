@@ -39,6 +39,8 @@ export interface JobRecord {
   /** Blob mode: the finished video's pathname and URL in the store. */
   videoPath?: string;
   videoUrl?: string;
+  /** Blurry preview of the film (see filmName.ts). */
+  blurhash?: string;
   /** Set once the film was added to the gallery, so it can't be copied again and again. */
   galleryFile?: string;
 }
@@ -186,7 +188,8 @@ export async function listBlobFilms(): Promise<BlobFilm[]> {
     for (const b of page.blobs) {
       // Blob adds "-<random>" before ".mp4"; drop it so the name parses like a local film.
       const stored = b.pathname.slice("gallery/".length);
-      const file = stored.replace(/-[A-Za-z0-9]{16,}(\.mp4)$/, "$1");
+      // Blob's suffix is mixed-case letters and digits only, so it never eats the "-bh..." segment.
+      const file = /-bh[A-Za-z0-9_-]{38}\.mp4$/.test(stored) ? stored : stored.replace(/-[A-Za-z0-9]{16,}(\.mp4)$/, "$1");
       if (stored.endsWith(".mp4")) out.push({ file, stored, url: b.url, uploadedAt: new Date(b.uploadedAt).getTime() });
     }
     cursor = page.hasMore ? page.cursor : undefined;

@@ -192,7 +192,11 @@ button, input, select { font: inherit; color: inherit; }
   .film:nth-child(even) .film-frame { transform: rotate(1deg); }
   .film-frame { position: relative; display: block; cursor: pointer; background: #f4f1ea; border: 3px solid var(--color-ink); box-shadow: 6px 6px 0 var(--color-ink); padding: 10px 10px 0;
     transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
-  .film-frame video { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; background: #1d1f2b; }
+  .film-frame video { position: relative; display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; background: transparent;
+    opacity: 0; transition: opacity .45s ease-out; }
+  .film-frame video.ready { opacity: 1; }
+  /* BlurHash preview under the video, same box. */
+  .film-blur { position: absolute; left: 10px; right: 10px; top: 10px; aspect-ratio: 9 / 16; border-radius: 10px; background: #1d1f2b center / cover; }
   .film-frame::after { content: "Made in DevFest Cebu."; display: block; font-family: var(--font-serif); font-weight: 700; font-size: 15px; text-align: center; padding: 8px 0 10px; }
   .film:hover .film-frame, .film:focus-within .film-frame { transform: translate(-2px, -4px) rotate(0deg); box-shadow: 9px 10px 0 var(--color-ink); }
   /* Play / Download: slide up over the film on hover or keyboard focus. */
@@ -221,6 +225,7 @@ button, input, select { font: inherit; color: inherit; }
 }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 560px) {
+  .film-blur { left: 6px; right: 6px; top: 6px; border-radius: 7px; }
   .gal-hero { margin: 24px auto 24px; }
   .gal-grid, .gal-grid[data-count] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
   .film-frame { padding: 6px 6px 0; box-shadow: 4px 4px 0 var(--color-ink); }
@@ -238,7 +243,7 @@ button, input, select { font: inherit; color: inherit; }
   .lb-cap { text-align: center; }
   .lb-nav { top: auto; bottom: 16px; transform: none; }
 }
-@media (prefers-reduced-motion: reduce) { .film, .lightbox { animation: none; } .film-frame { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .film, .lightbox { animation: none; } .film-frame, .film-frame video { transition: none; } }
 
 /* ---------- Passcode gate ---------- */
 @layer components {

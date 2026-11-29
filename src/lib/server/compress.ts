@@ -4,6 +4,8 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { encode } from "blurhash";
+import { BH_COMPONENTS } from "@/lib/filmName";
 
 /**
  * Shrink a finished Omni video before storing it.
@@ -32,6 +34,45 @@ function ffmpegPath(): string | null {
     return p || null;
   } catch {
     return null;
+  }
+}
+
+/** Small frame for the BlurHash: 9:16 like the films. */
+const BH_W = 27;
+const BH_H = 48;
+
+function runFfmpeg(bin: string, args: string[], timeoutMs: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(bin, args);
+    const chunks: Buffer[] = [];
+    p.stdout.on("data", (c: Buffer) => chunks.push(c));
+    const t = setTimeout(() => { p.kill("SIGKILL"); reject(new Error("ffmpeg timeout")); }, timeoutMs);
+    p.on("error", (e) => { clearTimeout(t); reject(e); });
+    p.on("close", (code) => { clearTimeout(t); code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`ffmpeg exited ${code}`)); });
+  });
+}
+
+/**
+ * A BlurHash of the frame at 0.6 s (the same frame the gallery shows first), or
+ * null if anything fails. Used as the instant blurry preview while a film loads.
+ */
+export async function blurhashOf(video: Buffer): Promise<string | null> {
+  const bin = ffmpegPath();
+  if (!bin) return null;
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "pbc-"));
+  const src = path.join(dir, `${randomUUID()}.mp4`);
+  try {
+    await fs.writeFile(src, video);
+    const raw = await runFfmpeg(bin, [
+      "-v", "error", "-ss", "0.6", "-i", src, "-frames:v", "1",
+      "-vf", `scale=${BH_W}:${BH_H}`, "-f", "rawvideo", "-pix_fmt", "rgba", "-",
+    ], 20_000);
+    if (raw.length !== BH_W * BH_H * 4) return null;
+    return encode(new Uint8ClampedArray(raw), BH_W, BH_H, BH_COMPONENTS.x, BH_COMPONENTS.y);
+  } catch {
+    return null;
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 

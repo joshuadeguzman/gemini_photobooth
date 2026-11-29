@@ -12,5 +12,5 @@ export const metadata: Metadata = {
 /** Reads the gallery folder on every visit, so new films show up right away. */
 export default async function GalleryPage() {
   const items = await listGallery();
-  return <Gallery films={items.map(({ file, url, place, move, style, addedAt }) => ({ file, url, place, move, style, addedAt }))} />;
+  return <Gallery films={items.map(({ file, blurhash, url, place, move, style, addedAt }) => ({ file, blurhash, url, place, move, style, addedAt }))} />;
 }
