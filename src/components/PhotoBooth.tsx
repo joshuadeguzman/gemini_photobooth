@@ -69,6 +69,12 @@ export function PhotoBooth() {
   const [out, setOut] = useState<Output>(OUTPUTS[0] ?? "video");
   const [seconds, setSeconds] = useState<number>(VIDEO_MODEL.defaultSeconds);
   const [mode, setMode] = useState<Mode>("free");
+  /** True once the person picks "Made by" themselves; until then we pick for them. */
+  const modeTouched = useRef(false);
+  const chooseMode = (m: Mode) => {
+    modeTouched.current = true;
+    setMode(m);
+  };
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<Result | null>(null);
@@ -112,7 +118,9 @@ export function PhotoBooth() {
 
   useEffect(() => {
     if (!hasKey && mode === "gemini") setMode("free");
-  }, [hasKey, mode]);
+    // With a key and a real photo, the real thing (Gemini) is the default.
+    if (hasKey && face?.jpeg && !modeTouched.current && mode === "free") setMode("gemini");
+  }, [hasKey, mode, face]);
 
   /* ---------- faces ---------- */
   const applyImage = useCallback(async (img: HTMLImageElement | HTMLCanvasElement) => {
@@ -457,12 +465,12 @@ export function PhotoBooth() {
               </div>
               <p className="label">Made by</p>
               <div className="seg" role="group" aria-label="Made by">
-                <button type="button" aria-pressed={mode === "free"} onClick={() => setMode("free")}>Free preview</button>
+                <button type="button" aria-pressed={mode === "free"} onClick={() => chooseMode("free")}>Free preview</button>
                 <button
                   type="button"
                   aria-pressed={mode === "gemini"}
                   disabled={!face?.jpeg}
-                  onClick={() => (hasKey ? setMode("gemini") : setSettingsOpen(true))}
+                  onClick={() => (hasKey ? chooseMode("gemini") : setSettingsOpen(true))}
                 >
                   Gemini
                 </button>
@@ -523,6 +531,14 @@ export function PhotoBooth() {
                   ? `Made by ${result.out === "photo" ? IMAGE_MODEL.label : VIDEO_MODEL.label} from your face and the prompt below. It carries an invisible SynthID watermark.`
                   : "This is a pixel preview made in your browser. With a Gemini key, the app sends the prompt below to Nano Banana for photos and to Gemini Omni for videos."}
               </p>
+              {result.mode === "free" && !result.fallback && hasKey && face?.jpeg && (
+                <p className="warn" role="status">
+                  This one is the free pixel preview, made without Gemini.{" "}
+                  <button className="btn small" type="button" onClick={() => { chooseMode("gemini"); go("make"); }}>
+                    Make it with {result.out === "photo" ? IMAGE_MODEL.label : VIDEO_MODEL.label}
+                  </button>
+                </p>
+              )}
               <div className="actions">
                 <button className="btn primary" type="button" onClick={() => void save()} disabled={busySaving}>
                   {result.out === "photo" ? "Save photo" : "Save video"}

@@ -27,7 +27,8 @@ test("gemini mode (mocked): consent, key header, video with cost confirm and pol
   await page.getByTestId("scene-leah").click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
 
-  await page.getByRole("group", { name: "Made by" }).getByRole("button", { name: "Gemini" }).click();
+  // With a key and a real photo, Gemini is already the default.
+  await expect(page.getByRole("group", { name: "Made by" }).getByRole("button", { name: "Gemini" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Estimated cost on your key")).toBeVisible();
   const roll = page.getByRole("button", { name: "Roll it!" });
   await expect(roll).toBeDisabled();
