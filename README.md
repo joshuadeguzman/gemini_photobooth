@@ -93,10 +93,10 @@ How video works on Vercel:
 
 ## Free films on the booth's key
 
-Set `GEMINI_API_KEY` on the server, and the booth pays for the **first 20 films**: one per guest, always 4 seconds.
+Set `GEMINI_API_KEY` on the server, and the booth pays for the **first 30 films**: one per guest, always 4 seconds.
 
-- **Spend is capped** at 20 × about $0.28, roughly **$5.60**. Change the number with `FREE_VIDEO_LIMIT`; `0` turns free films off.
-- **The count is exact.** Each free film claims a numbered slot in Blob storage, and Blob refuses to overwrite an existing slot. So the cap holds even when many guests press Roll it at the same moment, and a test checks this with 30 guests at once.
+- **Spend is capped** at 30 × about $0.28, roughly **$8.40**. Change the number with `FREE_VIDEO_LIMIT`; `0` turns free films off.
+- **The count is exact.** Each free film claims a numbered slot in Blob storage, and Blob refuses to overwrite an existing slot. So the cap holds even when many guests press Roll it at the same moment, and a test checks this with 40 guests pressing at once.
 - **Failures give their slot back.** If Gemini refuses or fails, the slot is released.
 - **Guests' own keys always come first.** A guest who pastes a key uses theirs and never touches the free films.
 - **When the free films run out,** the booth says so and offers the free pixel preview, or a guest's own key.

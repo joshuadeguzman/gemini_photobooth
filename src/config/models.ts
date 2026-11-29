@@ -82,7 +82,7 @@ export const OUTPUTS: ReadonlyArray<"photo" | "video"> = ["video"];
  * the number (0 turns free films off).
  */
 export const FREE_FILMS = {
-  videos: Number(process.env.FREE_VIDEO_LIMIT ?? 20),
+  videos: Number(process.env.FREE_VIDEO_LIMIT ?? 30),
   seconds: 4,
   perDevice: 1,
 } as const;

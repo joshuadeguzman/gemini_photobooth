@@ -37,11 +37,12 @@ for (const mode of ["memory", "blob"] as const) {
     afterEach(() => { delete process.env.BLOB_STORE_ID; });
 
     it(`never gives more than ${FREE_FILMS.videos}, even when everyone presses at once`, async () => {
-      const results = await Promise.all(Array.from({ length: 30 }, (_, i) => claimFreeFilm(`device-${String(i).padStart(4, "0")}`)));
+      const crowd = FREE_FILMS.videos + 10;
+      const results = await Promise.all(Array.from({ length: crowd }, (_, i) => claimFreeFilm(`device-${String(i).padStart(4, "0")}`)));
       const ok = results.filter((r) => r.ok);
       expect(ok).toHaveLength(FREE_FILMS.videos);
       expect(new Set(ok.map((r) => (r.ok ? r.slot : 0))).size).toBe(FREE_FILMS.videos); // every slot distinct
-      expect(results.filter((r) => !r.ok && r.reason === "free_gone")).toHaveLength(30 - FREE_FILMS.videos);
+      expect(results.filter((r) => !r.ok && r.reason === "free_gone")).toHaveLength(10);
     });
 
     it("gives one free film per device", async () => {
