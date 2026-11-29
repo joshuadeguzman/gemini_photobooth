@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 const PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAHUlEQVR4nGP4z8Dwn4GBgYGB4T8DAwMDAwMDAwMAPvAH+Rb2bVgAAAAASUVORK5CYII=";
 const KEY = "AIzaTEST_not_a_real_key_000000000000";
 
-test("gemini mode (mocked): consent, key header, photo, then video with cost confirm and polling", async ({ page }) => {
+test("gemini mode (mocked): consent, key header, video with cost confirm and polling", async ({ page }) => {
   await page.addInitScript((k) => localStorage.setItem("pbc.geminiKey", k), KEY);
   await page.route("**/api/config", (r) => r.fulfill({ json: { serverKey: false } }));
 
@@ -29,29 +29,23 @@ test("gemini mode (mocked): consent, key header, photo, then video with cost con
 
   await page.getByRole("group", { name: "Made by" }).getByRole("button", { name: "Gemini" }).click();
   await expect(page.getByText("Estimated cost on your key")).toBeVisible();
-  const snap = page.getByRole("button", { name: "Snap it!" });
-  await expect(snap).toBeDisabled();
+  const roll = page.getByRole("button", { name: "Roll it!" });
+  await expect(roll).toBeDisabled();
   await page.getByTestId("consent").check();
-  await snap.click();
 
-  await expect(page.getByRole("heading", { name: "Your Cebu photo is ready!" })).toBeVisible({ timeout: 25_000 });
-  await expect(page.getByTestId("print").locator("img")).toBeVisible();
-  expect(seen[0]!.key).toBe(KEY);
-  expect(seen[0]!.body).toMatchObject({ sceneId: "leah", style: "pixel", consent: true });
-  expect(String(seen[0]!.body.face)).toMatch(/^data:image\/jpeg;base64,/);
-
-  // Video: needs a cost confirmation first.
-  await page.getByRole("button", { name: "Try another place" }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("group", { name: "Output" }).getByRole("button", { name: "Video" }).click();
-  await page.getByRole("button", { name: "Roll it!" }).click();
+  // Video needs a cost confirmation first.
+  await roll.click();
   const dialog = page.getByRole("dialog", { name: "Make this video?" });
   await expect(dialog).toContainText("$0.28");
   await dialog.getByRole("button", { name: "Make it" }).click();
 
   await expect(page.getByRole("heading", { name: "Your Cebu clip is ready!" })).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId("print").locator("video")).toHaveCount(1);
-  expect(seen[1]!.body).toMatchObject({ seconds: 4, costConfirmed: true, consent: true });
+  expect(seen).toHaveLength(1);
+  expect(seen[0]!.url).toContain("/api/video");
+  expect(seen[0]!.key).toBe(KEY);
+  expect(seen[0]!.body).toMatchObject({ sceneId: "leah", style: "pixel", seconds: 4, costConfirmed: true, consent: true });
+  expect(String(seen[0]!.body.face)).toMatch(/^data:image\/jpeg;base64,/);
   expect(polls).toBe(2);
   expect(await page.evaluate(() => localStorage.getItem("pbc.activeVideo"))).toBeNull();
 });

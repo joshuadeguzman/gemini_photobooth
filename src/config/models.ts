@@ -67,6 +67,13 @@ export const VIDEO_MODEL = {
 
 export type VideoSeconds = (typeof VIDEO_MODEL.durations)[number];
 
+/**
+ * Which outputs the booth offers, in order. The first one is the default.
+ * Photos are switched off for now; add "photo" back to offer them again
+ * (the /api/image route and all photo code are still in place).
+ */
+export const OUTPUTS: ReadonlyArray<"photo" | "video"> = ["video"];
+
 export const LIMITS = {
   /** Largest face image the API routes accept (base64 decoded). */
   maxUploadBytes: 4 * 1024 * 1024,

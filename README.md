@@ -15,7 +15,7 @@ The Pixel style is modelled on "Made in ..." national-day films. Those show deta
 
 ![flow](docs/flow.png)
 
-**The flow, one screen at a time:** Start → Your face (upload or webcam, cropped to the face, shown on the booth screen) → Where in Cebu (6 animated cards) → Photo or video, length, style (Pixel, Real, Comic) → 3-2-1 countdown, flash, developing → the print slides out with Save, Try another place, New face, and the exact prompt that was sent.
+**The flow, one screen at a time:** Start → Your face (upload or webcam, cropped to the face, shown on the booth screen) → Where in Cebu (6 animated cards) → Video length and style (Pixel, Real, Comic). Photos are switched off for now; see `OUTPUTS` → 3-2-1 countdown, flash, developing → the print slides out with Save, Try another place, New face, and the exact prompt that was sent.
 
 ## Run it
 
@@ -91,6 +91,7 @@ To change quality, edit `IMAGE_MODEL.imageSize` or `VIDEO_MODEL.resolution` in [
 | What | Where |
 |---|---|
 | Model IDs, video lengths (default 4 s), resolution, prices, upload size, polling backoff | [`src/config/models.ts`](src/config/models.ts) |
+| Which outputs the booth offers. **Video only for now.** Set `OUTPUTS = ["video", "photo"]` to bring photos back | `OUTPUTS` in [`src/config/models.ts`](src/config/models.ts) |
 | Shared prompt text (opening, face rules, style lines) | [`src/config/prompts.ts`](src/config/prompts.ts) |
 | Per-place prompt and camera move | `src/scenes/<id>.ts` (`photoPrompt`, `videoPrompt`) |
 | How the pieces are joined | [`src/lib/prompt.ts`](src/lib/prompt.ts) (`buildPrompt`) |

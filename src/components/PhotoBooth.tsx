@@ -9,7 +9,7 @@
  *   gemini  Nano Banana for photos, Gemini Omni for videos, through our /api routes
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IMAGE_MODEL, LIMITS, VIDEO_MODEL, estimateVideoUsd, formatUsd } from "@/config/models";
+import { IMAGE_MODEL, LIMITS, OUTPUTS, VIDEO_MODEL, estimateVideoUsd, formatUsd } from "@/config/models";
 import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
@@ -66,7 +66,7 @@ export function PhotoBooth() {
   const [faceLabel, setFaceLabel] = useState<{ t: string; s: string }>({ t: "Upload a selfie", s: "Tap here or drop a photo." });
   const [sceneId, setSceneId] = useState(SCENES[0]!.id);
   const [style, setStyle] = useState<StyleId>("pixel");
-  const [out, setOut] = useState<Output>("photo");
+  const [out, setOut] = useState<Output>(OUTPUTS[0] ?? "video");
   const [seconds, setSeconds] = useState<number>(VIDEO_MODEL.defaultSeconds);
   const [mode, setMode] = useState<Mode>("free");
   const [consent, setConsent] = useState(false);
@@ -423,13 +423,18 @@ export function PhotoBooth() {
   
           {step === "make" && (
             <section className="panel" data-p="make">
-              <h2>Photo or video?</h2>
+              <h2>{OUTPUTS.length > 1 ? "Photo or video?" : "Make your video"}</h2>
               <p className="lede">You at {scene.name}: {scene.move.toLowerCase()}.</p>
   
-              <div className="seg" role="group" aria-label="Output">
-                <button type="button" aria-pressed={out === "photo"} onClick={() => setOut("photo")}>Photo</button>
-                <button type="button" aria-pressed={out === "video"} onClick={() => setOut("video")}>Video</button>
-              </div>
+              {OUTPUTS.length > 1 && (
+                <div className="seg" role="group" aria-label="Output">
+                  {OUTPUTS.map((o) => (
+                    <button key={o} type="button" aria-pressed={out === o} onClick={() => setOut(o)}>
+                      {o === "photo" ? "Photo" : "Video"}
+                    </button>
+                  ))}
+                </div>
+              )}
               {out === "video" && (
                 <>
                   <p className="label">Length</p>

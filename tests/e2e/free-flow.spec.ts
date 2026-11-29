@@ -38,7 +38,9 @@ test("free mode: face -> place -> video -> print -> save", async ({ page }) => {
 
   // 3. output and style
   await expect(page.getByText("You at Moalboal")).toBeVisible();
-  await page.getByRole("group", { name: "Output" }).getByRole("button", { name: "Video" }).click();
+  // Video is the only output for now (OUTPUTS in src/config/models.ts), so there is no Photo/Video picker.
+  await expect(page.getByRole("heading", { name: "Make your video" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Output" })).toHaveCount(0);
   await page.getByRole("group", { name: "Length" }).getByRole("button", { name: "4s" }).click();
   await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Comic" }).click();
   // Gemini needs a key; without one we stay in free mode.
