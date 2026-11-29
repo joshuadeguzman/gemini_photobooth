@@ -107,6 +107,31 @@ export async function startVideo(req: GenRequest & { seconds: number }): Promise
 }
 
 /**
+ * Download a file that the server may send in Range pieces (private Blob films are
+ * served at most 4 MB per response). Works with plain 200 responses too.
+ */
+export async function fetchInPieces(url: string): Promise<Blob> {
+  const parts: Blob[] = [];
+  let start = 0;
+  let type = "video/mp4";
+  for (let guard = 0; guard < 64; guard++) {
+    const r = await fetch(url, { cache: "no-store", headers: { range: `bytes=${start}-` } });
+    if (!r.ok) throw new GenError("server", "Could not download the video.");
+    type = r.headers.get("content-type") ?? type;
+    const piece = await r.blob();
+    parts.push(piece);
+    const cr = r.headers.get("content-range"); // bytes a-b/total
+    const m = cr ? /bytes (\d+)-(\d+)\/(\d+)/.exec(cr) : null;
+    if (r.status !== 206 || !m) break;
+    const end = Number(m[2]);
+    const total = Number(m[3]);
+    if (end + 1 >= total) break;
+    start = end + 1;
+  }
+  return new Blob(parts, { type });
+}
+
+/**
  * Poll a video job with exponential backoff until it is done, then download it.
  * One pass, no automatic retries: a failure ends the wait.
  */
@@ -129,9 +154,7 @@ export async function waitForVideo(
       const s = (await r.json()) as { status: string; error?: string; message?: string };
       if (s.status === "failed") throw new GenError(s.error ?? "server", s.message ?? "The video failed.");
       if (s.status === "done") {
-        const f = await fetch(`/api/video/file?id=${encodeURIComponent(id)}`, { cache: "no-store" });
-        if (!f.ok) throw new GenError("server", "Could not download the video.");
-        return await f.blob();
+        return await fetchInPieces(`/api/video/file?id=${encodeURIComponent(id)}`);
       }
       wait = Math.min(maxMs, Math.round(wait * factor));
     }

@@ -46,16 +46,19 @@ Films in `gallery/` are committed and bundled with the deployment. They show rea
 ## Deploy to Vercel
 
 1. Import the repo in Vercel. Every push to `main` deploys to production, and every pull request gets its own preview URL.
-2. **Add a Blob store.** In the project, open Storage, then create a Blob store and connect it. Vercel adds `BLOB_READ_WRITE_TOKEN` for you.
-   - On serverless, each request can land on a different instance, and the file system is read-only. So video jobs and "Add to gallery" films are kept in Blob there.
-   - Without a Blob store, the free preview works, but Gemini videos and gallery uploads do not.
+2. **Add a Blob store.** In the project, open Storage, then create a Blob store. It is connected to the project for you.
+   - Vercel connects it keyless (OIDC) and sets `BLOB_STORE_ID`. An older `BLOB_READ_WRITE_TOKEN` works too.
+   - On serverless, each request can land on a different instance, and the file system is read-only. So video jobs and "Add to gallery" films live in Blob there.
+   - Without a store, the free preview works, but Gemini videos and gallery uploads do not.
+   - **Private stores, the default, are recommended.** Films of real people are then only served through the app, behind the passcode, in pieces of up to 4 MB, under Vercel's 4.5 MB response limit.
+   - With a public store, set `BLOB_ACCESS=public` and the browser loads films straight from the Blob CDN, at unguessable URLs.
 3. **Set `BOOTH_PASSCODE`** (see below), so strangers can't use the booth.
 4. **Optional: set `GEMINI_API_KEY`** for a shared booth key. Only do this with the passcode on, because anyone who gets in can spend it.
 
 How video works on Vercel:
 - The Omni call keeps running after the start request answers, kept alive with `waitUntil` for up to 300 s (`maxDuration` on `/api/video`).
 - The browser polls the job status, which is stored in Blob.
-- When the job is done, the browser fetches the MP4 straight from the Blob CDN.
+- When the job is done, the browser downloads the MP4 in pieces.
 - Job files expire after a day.
 
 ## Passcode gate (for deployments)

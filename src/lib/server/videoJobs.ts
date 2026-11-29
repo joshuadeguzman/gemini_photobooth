@@ -103,8 +103,8 @@ export async function startVideoJob(a: StartArgs): Promise<VideoJob> {
         return finish({ status: "failed", error: "blocked" });
       }
       const mimeType = out?.mime_type ?? "video/mp4";
-      const videoUrl = await saveVideo(job.id, video, mimeType);
-      await finish({ status: "done", mimeType, videoUrl });
+      const stored = await saveVideo(job.id, video, mimeType);
+      await finish({ status: "done", mimeType, videoPath: stored?.path, videoUrl: stored?.url });
     } finally {
       clearTimeout(timer);
     }

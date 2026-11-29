@@ -29,7 +29,7 @@ const NAME = /^pixel-booth-([a-z0-9-]+?)-(pixel|real|comic)(?:-[a-z0-9-]+)?\.mp4
 
 /** Only names we generate or accept: no paths, no dots tricks. */
 export function isSafeName(name: string): boolean {
-  return /^[a-z0-9-]+\.mp4$/.test(name) && name.length <= 120;
+  return /^[A-Za-z0-9-]+\.mp4$/.test(name) && name.length <= 140;
 }
 
 export function parseName(file: string): { sceneId: string; style: StyleId } | null {
@@ -67,7 +67,9 @@ function toItem(file: string, url: string, fileTime: number): GalleryItem {
 
 /** Films committed to gallery/ plus films added on a deployment (Vercel Blob), newest first. */
 export async function listGallery(): Promise<GalleryItem[]> {
-  const blob = (await listBlobFilms().catch(() => [])).filter((f) => isSafeName(f.file)).map((f) => toItem(f.file, f.url, f.uploadedAt));
+  const blob = (await listBlobFilms().catch(() => []))
+    .filter((f) => isSafeName(f.stored))
+    .map((f) => ({ ...toItem(f.file, `/api/gallery/${f.stored}`, f.uploadedAt), file: f.stored }));
   const disk = await listDiskFilms();
   const seen = new Set(blob.map((b) => b.file));
   return [...blob, ...disk.filter((d) => !seen.has(d.file))].sort((a, b) => b.addedAt - a.addedAt);

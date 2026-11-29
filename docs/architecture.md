@@ -30,7 +30,8 @@ src/
     client/exporter.ts PNG / WebM export, downloads
     server/gemini.ts  key resolution, error mapping, input checks
     server/videoJobs.ts video jobs: start, status, result (waitUntil keeps the Omni call alive)
-    server/storage.ts  job + gallery storage: memory/disk locally, Vercel Blob when BLOB_READ_WRITE_TOKEN is set
+    server/storage.ts  job + gallery storage: memory/disk locally, Vercel Blob when a store is connected
+                       (private by default: films served through our routes in 4 MB Range pieces)
     server/gallery.ts  gallery folder: list, file-name rules, new names
   scenes/
     types.ts          the SceneDef contract
@@ -66,7 +67,9 @@ Jobs are stored by `src/lib/server/storage.ts`:
 - **On Vercel** (with `BLOB_READ_WRITE_TOKEN`), they live in Vercel Blob:
   - Job status is `jobs/<uuid>.json` and the video is `jobs/<uuid>-<random>.mp4`. Both expire after a day.
   - The per-browser lock is `clients/<id>.json`.
-  - Any instance can answer a status check. The file route redirects to the Blob CDN, so big videos never pass through a function.
+  - Any instance can answer a status check.
+  - **Private store (default):** `/api/video/file` and `/api/gallery/<file>` serve films in Range pieces of at most 4 MB (`CHUNK`), under Vercel's 4.5 MB response limit. Video players ask for ranges on their own, and the booth's downloader (`fetchInPieces`) joins the pieces.
+  - **Public store:** the file route redirects to the Blob CDN.
 - **The Omni call** survives the start response through `waitUntil`, up to `maxDuration = 300` s.
 
 ## Free 3D preview

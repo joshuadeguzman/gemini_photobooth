@@ -28,10 +28,11 @@ export async function POST(req: Request): Promise<Response> {
     if (!sceneB || !(styleB in STYLES) || req.headers.get("x-gallery-consent") !== "yes") return Response.json({ error: "bad_request" }, { status: 400 });
     const body = (await req.json().catch(() => ({}))) as { jobId?: unknown };
     const job = typeof body.jobId === "string" && /^[0-9a-f-]{36}$/.test(body.jobId) ? await getJob(body.jobId) : null;
-    if (!job?.videoUrl) return Response.json({ error: "missing" }, { status: 404 });
+    const source = job?.videoPath ?? job?.videoUrl;
+    if (!job || !source) return Response.json({ error: "missing" }, { status: 404 });
     if (job.galleryFile) return Response.json({ file: job.galleryFile }, { status: 200 }); // already added
     const file = newFileName(sceneB.id, styleB as StyleId);
-    await copyJobToGallery(job.videoUrl, file);
+    await copyJobToGallery(source, file);
     await saveJob({ ...job, galleryFile: file });
     return Response.json({ file }, { status: 201 });
   }

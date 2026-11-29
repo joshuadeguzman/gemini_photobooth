@@ -87,3 +87,15 @@ for (const mode of ["memory", "blob"] as const) {
     });
   });
 }
+
+describe("Range pieces", async () => {
+  const { clampRange, CHUNK } = await import("@/lib/server/storage");
+  it("caps every piece at CHUNK bytes", () => {
+    expect(clampRange("bytes=0-")).toEqual({ start: 0, end: CHUNK - 1 });
+    expect(clampRange("bytes=0-", 1000)).toEqual({ start: 0, end: 999 });
+    expect(clampRange(`bytes=${CHUNK}-`, CHUNK * 2 + 5)).toEqual({ start: CHUNK, end: CHUNK * 2 - 1 });
+    expect(clampRange("bytes=10-20", 1000)).toEqual({ start: 10, end: 20 });
+    expect(clampRange("bytes=-100", 1000)).toEqual({ start: 900, end: 999 });
+    expect(clampRange(null)).toEqual({ start: 0, end: CHUNK - 1 });
+  });
+});

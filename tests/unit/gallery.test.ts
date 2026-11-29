@@ -8,9 +8,10 @@ describe("gallery file names", () => {
     expect(parseName("pixel-booth-my-place-real-1.mp4")).toEqual({ sceneId: "my-place", style: "real" });
     expect(parseName("holiday.mp4")).toBeNull();
   });
-  it("only accepts plain lowercase mp4 names", () => {
+  it("only accepts plain mp4 names (letters, digits, dashes)", () => {
     expect(isSafeName("pixel-booth-itpark-pixel.mp4")).toBe(true);
-    for (const bad of ["../.env", "a/b.mp4", "X.mp4", "a.mov", ".mp4x", "a b.mp4"]) expect(isSafeName(bad)).toBe(false);
+    expect(isSafeName("pixel-booth-itpark-pixel-20261129-1144-Ab3dEf9GhIjKlMnO.mp4")).toBe(true); // Blob suffix
+    for (const bad of ["../.env", "a/b.mp4", "a.mov", ".mp4x", "a b.mp4", "a..mp4", "%2e%2e.mp4"]) expect(isSafeName(bad)).toBe(false);
   });
   it("makes names that parse back", () => {
     const n = newFileName("sinulog", "comic", new Date(2026, 10, 29, 9, 5, 7));
