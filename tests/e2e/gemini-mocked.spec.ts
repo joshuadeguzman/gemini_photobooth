@@ -40,6 +40,9 @@ test("gemini mode (mocked): consent, key header, video with cost confirm and pol
   await expect(dialog).toContainText("$0.28");
   await dialog.getByRole("button", { name: "Make it" }).click();
 
+  // While Gemini works: a clear "keep this tab open" notice.
+  await expect(page.getByRole("alert").filter({ hasText: "Please keep this tab open" })).toBeVisible({ timeout: 10_000 });
+
   await expect(page.getByRole("heading", { name: "Your Cebu clip is ready!" })).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId("print").locator("video")).toHaveCount(1);
   expect(seen).toHaveLength(1);

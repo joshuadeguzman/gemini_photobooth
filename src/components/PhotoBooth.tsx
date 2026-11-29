@@ -140,6 +140,23 @@ export function PhotoBooth() {
   showRef.current.zoom = showing;
   /** Layout: start = booth centred, side = booth left + panel right, show = booth big in the middle. */
   const layout = showing ? "show" : step === "start" ? "start" : "side";
+  // While Gemini works: warn before closing or reloading, and keep the screen awake.
+  useEffect(() => {
+    if (phase !== "gen") return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = ""; // browsers show their own "Leave site?" message
+    };
+    addEventListener("beforeunload", warn);
+    let lock: { release(): Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } };
+    void nav.wakeLock?.request("screen").then((l) => (lock = l)).catch(() => undefined);
+    return () => {
+      removeEventListener("beforeunload", warn);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [phase]);
+
   const lastLayout = useRef(layout);
   useEffect(() => {
     if (lastLayout.current !== layout) sfx.whoosh();
@@ -806,7 +823,15 @@ function ShowCaption({ phase, live, gemini, out }: { phase: Phase; live: React.R
           <span style={{ width: `${phase === "print" ? 100 : pct}%` }} />
         </div>
       )}
-      {phase === "gen" && out === "video" && <p className="showhint">Videos take a minute or two. Keep this tab open.</p>}
+      {phase === "gen" && (
+        <div className="keepopen" role="alert">
+          <b>Please keep this tab open</b>
+          <span>
+            Don&apos;t close the tab or your browser, and don&apos;t lock your phone, until your film is printed.
+            {out === "video" ? " It takes about a minute or two." : ""}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
