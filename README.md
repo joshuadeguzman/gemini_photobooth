@@ -80,7 +80,7 @@ Films in `gallery/` are committed and bundled with the deployment. They show rea
    - Without a store, the free preview works, but Gemini videos and gallery uploads do not.
    - **Private stores, the default, are recommended.** Films of real people are then only served through the app, behind the passcode, in pieces of up to 4 MB, under Vercel's 4.5 MB response limit.
    - With a public store, set `BLOB_ACCESS=public` and the browser loads films straight from the Blob CDN, at unguessable URLs.
-3. **Set `BOOTH_PASSCODE`** (see below), so strangers can't use the booth.
+3. **Optional: set `BOOTH_PASSCODE`** (see below) to keep strangers out. Without it, the booth is open to anyone with the link, which is fine when visitors bring their own Gemini keys: the free preview costs nothing and their videos are billed to them.
 4. **Optional: set `GEMINI_API_KEY`** for a shared booth key. Only do this with the passcode on, because anyone who gets in can spend it.
 
 How video works on Vercel:
