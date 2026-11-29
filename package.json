@@ -1,8 +1,23 @@
 {
   "name": "pixel-booth-cebu",
   "version": "0.1.0",
+  "description": "A pixel-art photo booth: pick a place in Cebu and Gemini Omni makes you the star of a short film there. Built for DevFest Cebu.",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/joshuadeguzman/gemini_photobooth.git"
+  },
+  "keywords": [
+    "gemini",
+    "gemini-omni",
+    "nano-banana",
+    "nextjs",
+    "threejs",
+    "photo-booth",
+    "pixel-art",
+    "devfest"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",

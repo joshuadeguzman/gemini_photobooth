@@ -1,21 +1,47 @@
+<div align="center">
+
 # Pixel Booth Cebu
 
-An open-source photo booth built with Next.js. Upload a selfie or take one with your webcam, pick a place in Cebu, and Gemini makes you the star of a short scene there:
+**Step into a pixel-art photo booth, pick a place in Cebu, and Gemini makes you the star of a short film there.**
 
-- a **photo** from **Nano Banana** (`gemini-nano-banana-2.1`), or
-- a **4 to 8 second vertical video with sound** from **Gemini Omni Flash** (`gemini-omni-1.2-flash`).
+Built for DevFest Cebu with Next.js, three.js and the Gemini API: Gemini Omni for video, Nano Banana for photos.
 
-With no key, you still get a free **3D pixel preview**. The place is built as a small diorama in three.js: layered cards at real depths, a floor that recedes into the distance, and a camera that follows your pixel hero, pushes in and slowly orbits. You can save it as a PNG or a short WebM/MP4.
+<img src="docs/screenshots/booth-show.gif" alt="The booth grows to the middle of the screen, counts down 3-2-1, flashes, develops with flickering lights, and prints a film card that reads Made in DevFest Cebu." width="720">
 
-Every result comes on a film card headed **"Made in DevFest Cebu."**
+</div>
+
+## What it does
+
+1. **Your face.** Upload a selfie or take one with the webcam. It is cropped to your face and shown on the booth's screen.
+2. **Where in Cebu.** Pick one of six animated places: IT Park, Moalboal, Lapu-Lapu Shrine, Sinulog, Temple of Leah and Kawasan Falls. Each one has its own move.
+3. **Your film.** Pick a length (4, 6 or 8 s) and a style (Pixel, Real or Comic).
+4. **The show.** The booth steps forward, counts down, flashes and develops with flickering lights and chiptune sounds. Then it prints your film on a card that reads **"Made in DevFest Cebu."**
+
+With your own Gemini key, **Gemini Omni** (`gemini-omni-1.2-flash`) makes a real 9:16 video with sound from your face and a hand-written prompt for each place. Without a key, you still get a free **3D pixel preview**: the place as a small three.js diorama, with a floor that recedes into the distance and a camera that follows you, pushes in and orbits.
+
+| Pick your face | Pick a place |
+|---|---|
+| <img src="docs/screenshots/2-face.png" alt="The booth slides left and the upload panel glides in, with a pixel face on the booth screen." width="420"> | <img src="docs/screenshots/3-places.png" alt="Six animated place cards next to the booth." width="420"> |
+| **Developing** | **Printing** |
+| <img src="docs/screenshots/6-developing.png" alt="The booth fills the screen, lights flicker inside and the curtain glows while it develops." width="420"> | <img src="docs/screenshots/7-printing.png" alt="A photo strip slides out of the booth's slot." width="420"> |
+
+<p align="center"><img src="docs/screenshots/8-result.png" alt="The result: a tilted film card headed Made in DevFest Cebu, with Save, Try another place and New face." width="720"></p>
+
+### The film gallery
+
+Every film can go up on **`/gallery`**: a wall of film cards that play silently while they're on screen. Tap one to watch it with sound.
+
+<p align="center"><img src="docs/screenshots/9-gallery.jpg" alt="The Cebu films gallery: a big serif headline Made in DevFest Cebu over a grid of vertical film cards." width="720"></p>
+
+| Watch with sound | On your phone |
+|---|---|
+| <img src="docs/screenshots/10-lightbox.jpg" alt="A film playing in a lightbox with its place and style." width="460"> | <img src="docs/screenshots/phone-gallery.jpg" alt="The gallery on a phone, two films per row." width="200"> <img src="docs/screenshots/phone-places.png" alt="The place picker on a phone." width="200"> |
 
 ### The look we ask Gemini for
 
 The Pixel style is modelled on "Made in ..." national-day films. Those show detailed HD pixel art with soft dithered skies and warm light, and the person is turned into a pixel character who keeps their face, hair, glasses and outfit. The camera moves through real 3D space, orbiting and pushing in, instead of side-scrolling. The free preview only hints at this. Gemini Omni is what makes it.
 
-![flow](docs/flow.png)
-
-**The flow, one screen at a time:** Start → Your face (upload or webcam, cropped to the face, shown on the booth screen) → Where in Cebu (6 animated cards) → Video length and style (Pixel, Real, Comic). Photos are switched off for now; see `OUTPUTS` → 3-2-1 countdown, flash, developing → the print slides out with Save, Try another place, New face, and the exact prompt that was sent.
+Photos from Nano Banana (`gemini-nano-banana-2.1`) are built too, but switched off for now. See `OUTPUTS` in `src/config/models.ts`.
 
 ## Sound
 
