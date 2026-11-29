@@ -31,7 +31,7 @@ With your own Gemini key, **Gemini Omni** (`gemini-omni-1.2-flash`) makes a real
 
 ### The film gallery
 
-Every film can go up on **`/gallery`**: a wall of film cards that play silently while they're on screen. Tap one to watch it with sound.
+Every film can go up on **`/gallery`**: a wall of film cards that play silently while they're on screen. Hover a film (or look below it on a phone) for **▶ Play**, to watch it with sound, and **⬇ Download**, to save the MP4.
 
 <p align="center"><img src="docs/screenshots/9-gallery.jpg" alt="The Cebu films gallery: a big serif headline Made in DevFest Cebu over a grid of vertical film cards." width="720"></p>
 
@@ -99,6 +99,18 @@ Set `GEMINI_API_KEY` on the server, and the booth pays for the **first 20 films*
 - **Guests' own keys always come first.** A guest who pastes a key uses theirs and never touches the free films.
 - **When the free films run out,** the booth says so and offers the free pixel preview, or a guest's own key.
 - **The booth key is never used for anything else.** Photos and longer videos always need the guest's own key.
+
+## Smaller films, same look
+
+Omni sends about 5 to 6 Mbps H.264, much more than a phone screen needs. Before a finished video is stored, the server re-encodes it at CRF 23 (`src/lib/server/compress.ts`):
+
+| | Before | After | Quality (SSIM vs original) |
+|---|---|---|---|
+| 4 s clip | ~4 MB | ~1.6 MB | 0.986 (looks the same) |
+
+Smaller films load faster on event Wi-Fi, and the free 1 GB of Blob storage holds about 2.5x more. If anything goes wrong, the original is kept, so compression never loses a film.
+
+The encoder is the `ffmpeg` binary from [`ffmpeg-static`](https://www.npmjs.com/package/ffmpeg-static), which is GPL-3.0. The app runs it as a separate program and does not link it, so this repo stays MIT.
 
 ## Passcode gate (for deployments)
 

@@ -6,6 +6,8 @@
  *   - With reduced motion, nothing autoplays.
  */
 import Link from "next/link";
+import { fetchInPieces } from "@/lib/client/api";
+import { downloadBlob } from "@/lib/client/exporter";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface Film {
@@ -29,6 +31,33 @@ function useReducedMotion(): boolean {
   return r;
 }
 
+/** Save a film to the device. Fetches it in pieces, so any size works. */
+async function downloadFilm(film: Film): Promise<void> {
+  const blob = await fetchInPieces(film.url);
+  // Friendly name without the storage suffix: pixel-booth-kawasan-pixel.mp4
+  const name = film.file.replace(/-[A-Za-z0-9]{16,}(\.mp4)$/, "$1").replace(/-\d{8}-\d{4,6}(\.mp4)$/, "$1");
+  downloadBlob(blob, name);
+}
+
+function DownloadButton({ film, className }: { film: Film; className: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={busy}
+      aria-label={`Download the ${film.place} film`}
+      onClick={async (e) => {
+        e.stopPropagation();
+        setBusy(true);
+        try { await downloadFilm(film); } finally { setBusy(false); }
+      }}
+    >
+      {busy ? "Saving..." : "⬇ Download"}
+    </button>
+  );
+}
+
 function FilmCard({ film, index, onOpen, still }: { film: Film; index: number; onOpen: () => void; still: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
@@ -47,19 +76,23 @@ function FilmCard({ film, index, onOpen, still }: { film: Film; index: number; o
 
   return (
     <li className="film" style={{ animationDelay: `${Math.min(index, 12) * 60}ms` }}>
-      <button type="button" className="film-btn" onClick={onOpen} aria-label={`Play ${film.place} with sound`}>
-        <span className="film-frame">
-          <video ref={ref} src={`${film.url}#t=0.6`} muted loop playsInline preload="metadata" />
-          <span className="film-play" aria-hidden="true">▶ Sound on</span>
+      <div className="film-frame" onClick={onOpen}>
+        <video ref={ref} src={`${film.url}#t=0.6`} muted loop playsInline preload="metadata" aria-hidden="true" />
+        {/* Appear on hover (always shown on touch screens). */}
+        <span className="film-actions">
+          <button type="button" className="btn small primary" aria-label={`Play the ${film.place} film with sound`} onClick={(e) => { e.stopPropagation(); onOpen(); }}>
+            ▶ Play
+          </button>
+          <DownloadButton film={film} className="btn small" />
         </span>
-        <span className="film-cap">
-          <b>{film.place}</b>
-          <small>
-            {film.move}
-            {film.style && <> · {film.style}</>}
-          </small>
-        </span>
-      </button>
+      </div>
+      <div className="film-cap">
+        <b>{film.place}</b>
+        <small>
+          {film.move}
+          {film.style && <> · {film.style}</>}
+        </small>
+      </div>
     </li>
   );
 }
@@ -134,6 +167,7 @@ export function Gallery({ films }: { films: Film[] }) {
                 {cur.move}
                 {cur.style && <> · {cur.style}</>}
               </small>
+              <DownloadButton film={cur} className="btn small lb-dl" />
             </div>
           </div>
           {films.length > 1 && (

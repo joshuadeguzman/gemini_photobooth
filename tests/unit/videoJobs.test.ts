@@ -19,6 +19,9 @@ vi.mock("@vercel/blob", () => ({
   copy: vi.fn(async (_from: string, to: string) => ({ url: `https://blob.test/${to}` })),
 }));
 
+/* Compression is tested on its own (compress.test.ts); skip ffmpeg here. */
+vi.mock("@/lib/server/compress", () => ({ compressVideo: async (v: Buffer) => ({ video: v, compressed: false }) }));
+
 /* waitUntil: collect the background work so tests can await it. */
 const pending: Promise<unknown>[] = [];
 vi.mock("@vercel/functions", () => ({ waitUntil: (p: Promise<unknown>) => pending.push(p) }));
