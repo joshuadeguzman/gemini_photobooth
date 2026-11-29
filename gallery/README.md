@@ -6,5 +6,7 @@ Films shown on `/gallery`. Drop MP4s here, or use "Add to gallery" on a result.
   `pixel-booth-kawasan-pixel-20261129-1144.mp4`. The place id must match a scene in `src/scenes/`.
   This is the name the booth's Save button already uses.
 - Newest files show first, by modification time.
-- The video files are git-ignored because they show real people. Only this README is committed.
+- Films here are committed to the repo and bundled with the deployment (see `outputFileTracingIncludes` in `next.config.ts`), so the deployed `/gallery` shows them.
+- They show real people: only commit films whose people agreed.
+- "Add to gallery" saves here on a local booth. On Vercel the file system is read-only, so add films by committing them.
 - Change the folder with `GALLERY_DIR` in `.env.local`.

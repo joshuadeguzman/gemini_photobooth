@@ -28,9 +28,18 @@ To add films:
 
 The page reads the folder on every visit, so new films show up right away.
 
-`gallery/` is git-ignored except for its README, because the films show real people. Set `GALLERY_DIR` in `.env.local` to keep the films somewhere else.
+Films in `gallery/` are committed and bundled with the deployment. They show real people, so only commit films whose people agreed. On Vercel the file system is read-only, so "Add to gallery" works only on a local booth. On Vercel, add films by committing them. Set `GALLERY_DIR` in `.env.local` to keep the films somewhere else.
 
-> The gallery has no login. It is meant for a booth on your own laptop or event network. Add auth before you put it on the open internet.
+## Passcode gate (for deployments)
+
+Set **`BOOTH_PASSCODE`** in your deployment's environment variables, for example in Vercel's Project Settings under Environment Variables. Every page and API route then sits behind a passcode screen.
+
+- **Who it protects you from.** It stops strangers from using the booth, and from spending a server `GEMINI_API_KEY` if you set one.
+- **Asked once per device.** The browser remembers the passcode for a year in an HttpOnly cookie. Changing the passcode signs everyone out.
+- **Off when unset.** Leave it unset locally and nothing is gated.
+- **What the cookie holds.** Only a SHA-256 hash of the passcode, never the passcode itself. Wrong tries wait a second, to slow down guessing.
+
+This is a light gate for an event, not real auth. Use a long passcode on a public URL.
 
 ## Run it
 

@@ -12,6 +12,3 @@ next-env.d.ts
 .env*
 !.env.example
 
-# Gallery films show real faces: kept out of git by default.
-/gallery/*
-!/gallery/README.md

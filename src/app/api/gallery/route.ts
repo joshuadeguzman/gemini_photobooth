@@ -18,6 +18,10 @@ export async function GET(): Promise<Response> {
  * headers: x-scene, x-style, x-gallery-consent: yes
  */
 export async function POST(req: Request): Promise<Response> {
+  if (process.env.VERCEL) {
+    // Serverless file systems are read-only: add films by committing them to gallery/.
+    return Response.json({ error: "read_only", message: "This deployment can't save films. Add them to gallery/ in the repo." }, { status: 501 });
+  }
   const scene = sceneById(req.headers.get("x-scene") ?? "");
   const style = req.headers.get("x-style") ?? "";
   if (!scene || !(style in STYLES) || req.headers.get("x-gallery-consent") !== "yes") {
