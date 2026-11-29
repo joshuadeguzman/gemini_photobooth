@@ -42,6 +42,8 @@ Sources: [Omni](https://aistudio.google.com/docs/omni.md), [Omni Flash model pag
 | Price | $12 per 1M output video tokens. 360p: 1,931 tokens/s ($0.023/s). **720p: 5,792 tokens/s ($0.070/s), which we use.** 1080p (upscaled): 8,688 tokens/s ($0.104/s). No free tier |
 | Example | A 4 s clip at 720p costs about $0.28. An 8 s clip costs about $0.56 |
 
+**API version matters.** Omni is served only on `v1beta`. Through the SDK's default version it answers `404 Model 'gemini-omni-1.2-flash' not found`. We verified this on 2026-11-29 by listing models with a real key. `API_VERSION` in `src/config/models.ts` sets it for every call.
+
 How we call it (from omni.md):
 
 ```ts

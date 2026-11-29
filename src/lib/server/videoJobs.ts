@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { LIMITS, VIDEO_MODEL } from "@/config/models";
-import { classifyError, client, type ErrorKind } from "./gemini";
+import { classifyError, client, logGeminiError, type ErrorKind } from "./gemini";
 
 /**
  * Omni has no background mode, and one call can take minutes. So the server runs
@@ -100,7 +100,10 @@ export function startVideoJob(a: StartArgs): VideoJob {
     try {
       const res = (await Promise.race([call, timeout])) as OmniResult;
       const out = res?.output_video;
-      if (res?.status && res.status !== "completed") return fail("blocked");
+      if (res?.status && res.status !== "completed") {
+        console.warn(`[gemini] video ended with status ${res.status}`);
+        return fail("blocked");
+      }
       if (out?.data) {
         job.video = Buffer.from(out.data, "base64");
       } else if (out?.uri && /^https:\/\/[a-z0-9.-]+\.googleapis\.com\//.test(out.uri)) {
@@ -108,6 +111,7 @@ export function startVideoJob(a: StartArgs): VideoJob {
         if (!r.ok) return fail(r.status === 403 ? "billing" : "server");
         job.video = Buffer.from(await r.arrayBuffer());
       } else {
+        console.warn(`[gemini] video: no output_video in response (keys: ${Object.keys(res ?? {}).join(", ")})`);
         return fail("blocked");
       }
       job.mimeType = out?.mime_type ?? "video/mp4";
@@ -119,6 +123,10 @@ export function startVideoJob(a: StartArgs): VideoJob {
   };
 
   // Not awaited on purpose: the request returns right away and the browser polls.
-  run().catch((e) => fail(classifyError(e)));
+  run().catch((e) => {
+    const kind = classifyError(e);
+    logGeminiError("video", e, a.key, kind);
+    fail(kind);
+  });
   return job;
 }

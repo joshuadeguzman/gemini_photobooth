@@ -1,7 +1,7 @@
 import { IMAGE_MODEL, LIMITS } from "@/config/models";
 import { STYLES, type StyleId } from "@/config/prompts";
 import { buildPrompt } from "@/lib/prompt";
-import { classifyError, client, errorResponse, parseImageDataUrl, resolveKey } from "@/lib/server/gemini";
+import { classifyError, client, errorResponse, logGeminiError, parseImageDataUrl, resolveKey } from "@/lib/server/gemini";
 import { sceneById } from "@/scenes";
 
 export const runtime = "nodejs";
@@ -40,11 +40,15 @@ export async function POST(req: Request): Promise<Response> {
       },
     });
 
-    if (res.promptFeedback?.blockReason) return errorResponse("blocked");
+    if (res.promptFeedback?.blockReason) {
+      console.warn(`[gemini] image blocked: ${res.promptFeedback.blockReason}`);
+      return errorResponse("blocked");
+    }
     const cand = res.candidates?.[0];
     const part = cand?.content?.parts?.find((p) => p.inlineData?.data);
     if (!part?.inlineData?.data) {
       // No image: a safety stop, or the model answered in text only. Either way, a refusal.
+      console.warn(`[gemini] image: no image returned (finishReason ${cand?.finishReason ?? "none"})`);
       return errorResponse("blocked");
     }
     const mime = part.inlineData.mimeType ?? "image/png";
@@ -53,6 +57,8 @@ export async function POST(req: Request): Promise<Response> {
       { headers: { "cache-control": "no-store" } },
     );
   } catch (e) {
-    return errorResponse(classifyError(e));
+    const kind = classifyError(e);
+    logGeminiError("image", e, key, kind);
+    return errorResponse(kind);
   }
 }

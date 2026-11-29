@@ -26,6 +26,12 @@ export function videoUsdPerSecond(res: VideoResolution): number {
   return (VIDEO_TOKENS_PER_SECOND[res] * VIDEO_USD_PER_M_TOKENS) / 1_000_000;
 }
 
+/**
+ * Gemini API version for every call. Omni Flash is only served on v1beta
+ * (on v1 it answers "model not found"), and v1alpha is deprecated.
+ */
+export const API_VERSION = "v1beta";
+
 export const IMAGE_MODEL = {
   /** Nano Banana 2.1. Edits from a reference photo. */
   id: "gemini-nano-banana-2.1",

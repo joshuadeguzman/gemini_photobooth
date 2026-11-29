@@ -28,9 +28,9 @@ type Phase = "idle" | "count" | "dev" | "gen" | "result";
 type Mode = "free" | "gemini";
 
 interface Face {
-  small: HTMLCanvasElement; // FACE_PX.hero, drawn into the 14x14 head at 4x detail
+  small: HTMLCanvasElement; // FACE_PX.hero pixel-art face for the hero sprite
   big: HTMLCanvasElement; // same face, shown big on the booth screen
-  thumb: HTMLCanvasElement; // FACE_PX.thumb, smooth, for the drop zone
+  thumb: HTMLCanvasElement; // same face, scaled up crisp in the drop zone
   jpeg: string | null; // head-and-shoulders crop for Gemini (null for the sample face)
 }
 
@@ -108,7 +108,7 @@ export function PhotoBooth() {
     setFace({
       small: pixelFace(tight, FACE_PX.hero, FACE_PX.levels),
       big: pixelFace(tight, FACE_PX.hero, FACE_PX.levels),
-      thumb: pixelFace(tight, FACE_PX.thumb, 256),
+      thumb: pixelFace(tight, FACE_PX.hero, FACE_PX.levels),
       jpeg: wide.toDataURL("image/jpeg", 0.9),
     });
     setFaceLabel({ t: "That's you!", s: "Tap to change it." });
@@ -128,7 +128,7 @@ export function PhotoBooth() {
   );
 
   const useSample = () => {
-    setFace({ small: sampleFace(FACE_PX.hero), big: sampleFace(FACE_PX.hero), thumb: sampleFace(FACE_PX.thumb), jpeg: null });
+    setFace({ small: sampleFace(FACE_PX.hero), big: sampleFace(FACE_PX.hero), thumb: sampleFace(FACE_PX.hero), jpeg: null });
     setFaceLabel({ t: "Sample face", s: "Tap to change it." });
     setMode("free");
   };
@@ -550,7 +550,7 @@ function FaceThumb({ face }: { face: Face | null }) {
     const g = ctx2d(c);
     g.clearRect(0, 0, FACE_PX.thumb, FACE_PX.thumb);
     if (face) {
-      g.imageSmoothingEnabled = true;
+      g.imageSmoothingEnabled = false;
       g.drawImage(face.thumb, 0, 0, FACE_PX.thumb, FACE_PX.thumb);
     }
   }, [face]);
@@ -623,9 +623,7 @@ function drawScreen(sg: G, t: number, L: Live, video: HTMLVideoElement | null) {
   rect(sg, 0, 0, W, H, "#1d1f2b");
   for (let y = 0; y < H; y += 3) rect(sg, 0, y, W, 1, "#23263a");
   if (L.step === "photo" && L.face) {
-    sg.imageSmoothingEnabled = true;
     sg.drawImage(L.face.big, 17, 26, 56, 56);
-    sg.imageSmoothingEnabled = false;
     centerText(sg, "HI!", 92, 3, "#ffd56b");
     return;
   }

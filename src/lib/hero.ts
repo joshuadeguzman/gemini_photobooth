@@ -10,12 +10,9 @@ export function head(g: G, x: number, y: number, face: CanvasImageSource | null)
   rect(g, x + 2, y - 1, 10, 16, "#23212b");
   rect(g, x, y, 14, 14, "#23212b");
   if (face) {
-    // Smooth on purpose: the face image has more pixels than the 14x14 head,
-    // and the hero layer is drawn at 4x, so the extra detail shows.
-    g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = "high";
-    g.drawImage(face, Math.round(x), Math.round(y), 14, 14);
+    // The face is pixel art at 2x the head grid; draw it crisp so it reads as sprite pixels.
     g.imageSmoothingEnabled = false;
+    g.drawImage(face, Math.round(x), Math.round(y), 14, 14);
   }
 }
 
