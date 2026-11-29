@@ -38,8 +38,11 @@ button, input, select { font: inherit; color: inherit; }
   .wrap { min-height: 100dvh; display: flex; flex-direction: column; }
   .main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 12px; }
   .wrap { max-width: 68rem; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left)); }
-  .brand { font-family: var(--font-pixel); font-weight: 700; font-size: 24px; line-height: 1; letter-spacing: .02em; background: none; border: 0; padding: 0; cursor: pointer; }
+  .brand { font-family: var(--font-pixel); font-weight: 700; font-size: 24px; line-height: 1; letter-spacing: .02em; background: none; border: 0; padding: 0; cursor: pointer; display: block; text-align: left; }
   .brand span { color: var(--color-pink); }
+  .brand-sub { font-size: 13px; color: var(--color-muted); margin-top: 2px; line-height: 1.2; }
+  .brand-sub a { color: inherit; text-decoration: underline; }
+  .brand-sub a:hover { color: var(--color-ink); }
   .track { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-family: var(--font-pixel); font-size: 14px; }
   .track li { display: flex; align-items: center; gap: 6px; color: var(--color-muted); }
   .track li + li::before { content: ""; width: 16px; height: 3px; background: var(--color-line); }

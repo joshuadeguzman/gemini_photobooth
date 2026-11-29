@@ -404,9 +404,17 @@ export function PhotoBooth() {
       <div className={`flash`} ref={flashRef} />
       <div className="wrap">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <button className="brand" type="button" onClick={() => go("start")}>
-            PIXEL BOOTH <span>CEBU</span>
-          </button>
+          <div>
+            <button className="brand" type="button" onClick={() => go("start")}>
+              PIXEL BOOTH <span>CEBU</span>
+            </button>
+            <div className="brand-sub">
+              Built by{" "}
+              <a href="https://github.com/joshuadeguzman" target="_blank" rel="noopener noreferrer">
+                @joshuadeguzman
+              </a>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {step !== "start" && (
               <ol className="track" aria-label="Steps">
