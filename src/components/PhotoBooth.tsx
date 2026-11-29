@@ -86,6 +86,7 @@ export function PhotoBooth() {
   const [localKey, setLocalKey] = useState("");
   const [over, setOver] = useState(false);
   const [busySaving, setBusySaving] = useState(false);
+  const [shared, setShared] = useState<"no" | "asking" | "saving" | "done">("no");
 
   const hasKey = serverKey || localKey.length > 0;
   const scene = sceneById(sceneId) ?? SCENES[0]!;
@@ -290,6 +291,7 @@ export function PhotoBooth() {
     showRef.current.print = -1;
     live.current.t0 = performance.now() / 1000;
     setResult(res);
+    setShared("no");
     setPhase("result");
     go("result");
     requestAnimationFrame(() => requestAnimationFrame(() => setPrintOut(true)));
@@ -319,6 +321,26 @@ export function PhotoBooth() {
       setToast(e instanceof Error ? e.message : "Couldn't save that one.");
     } finally {
       setBusySaving(false);
+    }
+  };
+
+  /** Opt-in: copy this Gemini film into the booth gallery (/gallery). */
+  const addToGallery = async () => {
+    if (!result?.videoUrl || shared === "saving" || shared === "done") return;
+    setShared("saving");
+    try {
+      const blob = await (await fetch(result.videoUrl)).blob();
+      const r = await fetch("/api/gallery", {
+        method: "POST",
+        headers: { "content-type": "video/mp4", "x-scene": result.sceneId, "x-style": result.style, "x-gallery-consent": "yes" },
+        body: blob,
+      });
+      if (!r.ok) throw new Error("upload failed");
+      setShared("done");
+      setToast("Added to the gallery!");
+    } catch {
+      setShared("asking");
+      setToast("Couldn't add it to the gallery. Try again.");
     }
   };
 
@@ -359,6 +381,7 @@ export function PhotoBooth() {
                 ))}
               </ol>
             )}
+            <a className="btn small ghost" href="/gallery">Films</a>
             <button className="btn small" type="button" onClick={() => setSettingsOpen(true)} aria-label="Settings and Gemini key">
               {hasKey ? "Key ✓" : "Key"}
             </button>
@@ -543,9 +566,24 @@ export function PhotoBooth() {
                 <button className="btn primary" type="button" onClick={() => void save()} disabled={busySaving}>
                   {result.out === "photo" ? "Save photo" : "Save video"}
                 </button>
+                {result.videoUrl && shared !== "done" && (
+                  <button className="btn" type="button" onClick={() => setShared("asking")} disabled={shared === "saving"}>
+                    Add to gallery
+                  </button>
+                )}
+                {shared === "done" && <a className="btn" href="/gallery">See the gallery</a>}
                 <button className="btn" type="button" onClick={() => go("scene")}>Try another place</button>
                 <button className="btn ghost" type="button" onClick={() => go("photo")}>New face</button>
               </div>
+              {shared === "asking" && result.videoUrl && (
+                <div className="warn">
+                  <p className="m-0">Your film will play on the booth&apos;s gallery page for everyone at the event. Only add it if everyone in it is OK with that.</p>
+                  <div className="actions">
+                    <button className="btn ghost small" type="button" onClick={() => setShared("no")}>Not now</button>
+                    <button className="btn primary small" type="button" onClick={() => void addToGallery()}>Yes, add it</button>
+                  </div>
+                </div>
+              )}
               <div className="toast" role="status">{toast}</div>
               <details>
                 <summary>The prompt for Gemini</summary>

@@ -17,6 +17,21 @@ The Pixel style is modelled on "Made in ..." national-day films. Those show deta
 
 **The flow, one screen at a time:** Start → Your face (upload or webcam, cropped to the face, shown on the booth screen) → Where in Cebu (6 animated cards) → Video length and style (Pixel, Real, Comic). Photos are switched off for now; see `OUTPUTS` → 3-2-1 countdown, flash, developing → the print slides out with Save, Try another place, New face, and the exact prompt that was sent.
 
+## The gallery
+
+Open **`/gallery`** to see every film in a gallery grid: "Made in DevFest Cebu." Films play silently while they are on screen. Tap one to watch it with sound, and use the arrow keys to step through.
+
+To add films:
+
+- **From the booth.** After a Gemini video, tap **Add to gallery**. You will be asked to confirm, because the film plays for everyone at the event.
+- **By hand.** Drop MP4s in `gallery/`, named `pixel-booth-<place>-<style>[-anything].mp4`. This is the name the Save button already uses.
+
+The page reads the folder on every visit, so new films show up right away.
+
+`gallery/` is git-ignored except for its README, because the films show real people. Set `GALLERY_DIR` in `.env.local` to keep the films somewhere else.
+
+> The gallery has no login. It is meant for a booth on your own laptop or event network. Add auth before you put it on the open internet.
+
 ## Run it
 
 You need Node 20 or newer.

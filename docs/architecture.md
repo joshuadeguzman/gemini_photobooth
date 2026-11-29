@@ -9,6 +9,9 @@ src/
     api/video/route.ts                  POST start an Omni video job -> { id }
     api/video/status/route.ts           GET  job status (running / done / failed)
     api/video/file/route.ts             GET  stream the finished MP4 once
+    api/gallery/route.ts                GET  list films / POST add a film (opt-in)
+    api/gallery/[name]/route.ts         GET  stream a film, with Range support for seeking
+    gallery/page.tsx                    the Cebu films gallery (reads the gallery folder per visit)
   components/
     PhotoBooth.tsx    the whole flow and the booth screen drawing
     Booth3D.tsx       three.js booth, 90x120 screen texture, drag to turn
@@ -27,6 +30,7 @@ src/
     client/exporter.ts PNG / WebM export, downloads
     server/gemini.ts  key resolution, error mapping, input checks
     server/videoJobs.ts in-memory video jobs
+    server/gallery.ts  gallery folder: list, file-name rules, new names
   scenes/
     types.ts          the SceneDef contract
     <id>.ts           one file per place
