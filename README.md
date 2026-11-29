@@ -31,7 +31,7 @@ With your own Gemini key, **Gemini Omni** (`gemini-omni-1.2-flash`) makes a real
 
 ### The film gallery
 
-Every film can go up on **`/gallery`**: a wall of film cards that play silently while they're on screen. Hover a film (or look below it on a phone) for **▶ Play**, to watch it with sound, and **⬇ Download**, to save the MP4.
+Every film can go up on **`/gallery`**: a wall of film cards that play silently while they're on screen. Tap a film to open it with sound, with a **↓ Download** button to save the MP4.
 
 <p align="center"><img src="docs/screenshots/9-gallery.jpg" alt="The Cebu films gallery: a big serif headline Made in DevFest Cebu over a grid of vertical film cards." width="720"></p>
 

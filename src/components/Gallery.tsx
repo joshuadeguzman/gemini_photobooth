@@ -84,7 +84,7 @@ function DownloadButton({ film, className }: { film: Film; className: string }) 
         try { await downloadFilm(film); } finally { setBusy(false); }
       }}
     >
-      {busy ? "Saving..." : "⬇ Download"}
+      {busy ? "Saving..." : "↓ Download"}
     </button>
   );
 }
@@ -109,7 +109,14 @@ function FilmCard({ film, index, onOpen, still }: { film: Film; index: number; o
 
   return (
     <li className="film" style={{ animationDelay: `${Math.min(index, 12) * 60}ms` }}>
-      <div className="film-frame" onClick={onOpen}>
+      <div
+        className="film-frame"
+        role="button"
+        tabIndex={0}
+        aria-label={`Play the ${film.place} film with sound`}
+        onClick={onOpen}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+      >
         {/* The blurry preview shows at once; the film fades in over it when its first frame is ready. */}
         <span className="film-blur" style={poster ? { backgroundImage: `url(${poster})` } : undefined} aria-hidden="true" />
         <video
@@ -124,13 +131,6 @@ function FilmCard({ film, index, onOpen, still }: { film: Film; index: number; o
           preload="metadata"
           aria-hidden="true"
         />
-        {/* Appear on hover (always shown on touch screens). */}
-        <span className="film-actions">
-          <button type="button" className="btn small primary" aria-label={`Play the ${film.place} film with sound`} onClick={(e) => { e.stopPropagation(); onOpen(); }}>
-            ▶ Play
-          </button>
-          <DownloadButton film={film} className="btn small" />
-        </span>
       </div>
       <div className="film-cap">
         <b>{film.place}</b>
@@ -166,6 +166,7 @@ export function Gallery({ films }: { films: Film[] }) {
   }, [open, close, step]);
 
   const cur = open === null ? null : films[open];
+  const curPoster = usePoster(cur?.blurhash ?? null);
 
   return (
     <div className="gallery">
@@ -205,7 +206,7 @@ export function Gallery({ films }: { films: Film[] }) {
       {cur && open !== null && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={`${cur.place} film`} onClick={close}>
           <div className="lb-inner" onClick={(e) => e.stopPropagation()}>
-            <video key={cur.file} src={cur.url} autoPlay loop playsInline controls />
+            <video key={cur.file} src={cur.url} poster={curPoster} autoPlay loop playsInline controls />
             <div className="lb-cap">
               <p className="eyebrow">Made in DevFest Cebu.</p>
               <b>{cur.place}</b>

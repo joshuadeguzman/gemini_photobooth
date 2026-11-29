@@ -199,13 +199,7 @@ button, input, select { font: inherit; color: inherit; }
   .film-blur { position: absolute; left: 10px; right: 10px; top: 10px; aspect-ratio: 9 / 16; border-radius: 10px; background: #1d1f2b center / cover; }
   .film-frame::after { content: "Made in DevFest Cebu."; display: block; font-family: var(--font-serif); font-weight: 700; font-size: 15px; text-align: center; padding: 8px 0 10px; }
   .film:hover .film-frame, .film:focus-within .film-frame { transform: translate(-2px, -4px) rotate(0deg); box-shadow: 9px 10px 0 var(--color-ink); }
-  /* Play / Download: slide up over the film on hover or keyboard focus. */
-  .film-actions { position: absolute; left: 10px; right: 10px; bottom: 44px; display: flex; gap: 8px; justify-content: center;
-    opacity: 0; transform: translateY(10px); transition: opacity .2s, transform .2s; }
-  .film:hover .film-actions, .film:focus-within .film-actions { opacity: 1; transform: none; }
-  .film-actions .btn { font-size: 15px; padding: 6px 12px; white-space: nowrap; }
-  /* Touch screens have no hover: keep the buttons visible. */
-  @media (hover: none) { .film-actions { opacity: 1; transform: none; } }
+
   .film-cap { display: block; margin-top: 14px; padding-left: 4px; }
   .film-cap b { display: block; font-family: var(--font-pixel); font-size: 18px; font-weight: 500; }
   .film-cap small { display: block; font-size: 13px; color: var(--color-muted); }
@@ -217,7 +211,7 @@ button, input, select { font: inherit; color: inherit; }
   .lb-cap .eyebrow { color: #c9c4b8; }
   .lb-cap b { display: block; font-family: var(--font-pixel); font-size: 26px; font-weight: 500; }
   .lb-cap small { display: block; color: #c9c4b8; font-size: 14px; }
-  .lb-cap .lb-dl { margin-top: 14px; }
+  .lb-cap .lb-dl { margin-top: 14px; color: var(--color-ink); }
   .lb-nav { position: fixed; top: 50%; transform: translateY(-50%); font-size: 28px; line-height: 1; padding: 6px 14px; }
   .lb-nav.prev { left: 16px; }
   .lb-nav.next { right: 16px; }
@@ -234,8 +228,6 @@ button, input, select { font: inherit; color: inherit; }
   .film-cap { margin-top: 8px; }
   .film-cap b { font-size: 15px; }
   .film-cap small { font-size: 12px; }
-  .film-actions { left: 6px; right: 6px; bottom: 32px; gap: 4px; flex-direction: column; align-items: stretch; }
-  .film-actions .btn { font-size: 13px; padding: 4px 6px; }
 }
 @media (max-width: 760px) {
   .lb-inner { flex-direction: column; align-items: center; gap: 10px; }
