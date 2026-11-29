@@ -28,6 +28,8 @@ export interface JobRecord {
   mimeType?: string;
   /** Blob mode: where the finished video is. */
   videoUrl?: string;
+  /** Set once the film was added to the gallery, so it can't be copied again and again. */
+  galleryFile?: string;
 }
 
 /* ---------- memory (local) ---------- */

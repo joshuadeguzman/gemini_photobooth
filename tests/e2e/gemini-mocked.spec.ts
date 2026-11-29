@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAHUlEQVR4nGP4z8Dwn4GBgYGB4T8DAwMDAwMDAwMAPvAH+Rb2bVgAAAAASUVORK5CYII=";
-const KEY = "AIzaTEST_not_a_real_key_000000000000";
+const KEY = "test-gemini-key-not-real-0000000000000";
 
 test("gemini mode (mocked): consent, key header, video with cost confirm and polling", async ({ page }) => {
   await page.addInitScript((k) => localStorage.setItem("pbc.geminiKey", k), KEY);

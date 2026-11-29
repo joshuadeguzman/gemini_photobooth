@@ -3,7 +3,7 @@ import path from "node:path";
 import { STYLES, type StyleId } from "@/config/prompts";
 import { GALLERY_DIR, GALLERY_MAX_BYTES, listGallery, newFileName } from "@/lib/server/gallery";
 import { sceneById } from "@/scenes";
-import { copyJobToGallery, usingBlob } from "@/lib/server/storage";
+import { copyJobToGallery, saveJob, usingBlob } from "@/lib/server/storage";
 import { getJob } from "@/lib/server/videoJobs";
 
 export const runtime = "nodejs";
@@ -29,8 +29,10 @@ export async function POST(req: Request): Promise<Response> {
     const body = (await req.json().catch(() => ({}))) as { jobId?: unknown };
     const job = typeof body.jobId === "string" && /^[0-9a-f-]{36}$/.test(body.jobId) ? await getJob(body.jobId) : null;
     if (!job?.videoUrl) return Response.json({ error: "missing" }, { status: 404 });
+    if (job.galleryFile) return Response.json({ file: job.galleryFile }, { status: 200 }); // already added
     const file = newFileName(sceneB.id, styleB as StyleId);
     await copyJobToGallery(job.videoUrl, file);
+    await saveJob({ ...job, galleryFile: file });
     return Response.json({ file }, { status: 201 });
   }
   if (process.env.VERCEL) {

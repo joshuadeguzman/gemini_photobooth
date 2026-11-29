@@ -16,7 +16,8 @@ export default function UnlockPage() {
       const r = await fetch("/api/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ passcode: value }) });
       if (r.ok) {
         const next = new URLSearchParams(location.search).get("next") ?? "/";
-        location.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+        // Only same-site paths: no "//host", "/\\host" or "javascript:" tricks.
+        location.replace(/^\/(?![\/\\])[^\s\\]*$/.test(next) ? next : "/");
         return;
       }
       const b = (await r.json().catch(() => ({}))) as { message?: string };
