@@ -51,15 +51,25 @@ function headers(): HeadersInit {
   return h;
 }
 
+export interface FreeInfo {
+  on: boolean;
+  limit: number;
+  left: number;
+  seconds: number;
+  usedHere: boolean;
+}
+
 export interface ServerConfig {
+  /** True while this device can still get a free film on the booth's key. */
   serverKey: boolean;
+  free?: FreeInfo;
   /** "blob" on deployments with a Blob store, "local" otherwise. */
   storage?: "blob" | "local";
 }
 
 export async function fetchConfig(): Promise<ServerConfig> {
   try {
-    const r = await fetch("/api/config", { cache: "no-store" });
+    const r = await fetch("/api/config", { cache: "no-store", headers: { "x-booth-client": clientId() } });
     if (!r.ok) return { serverKey: false };
     return (await r.json()) as ServerConfig;
   } catch {

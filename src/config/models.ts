@@ -74,6 +74,19 @@ export type VideoSeconds = (typeof VIDEO_MODEL.durations)[number];
  */
 export const OUTPUTS: ReadonlyArray<"photo" | "video"> = ["video"];
 
+/**
+ * Free films on the booth's own key (GEMINI_API_KEY on the server).
+ * The first `videos` guests get one free film each (`perDevice`), always
+ * `seconds` long. That caps the booth's spend at videos x seconds x usdPerSecond.
+ * Guests who paste their own key never use these. Set FREE_VIDEO_LIMIT to change
+ * the number (0 turns free films off).
+ */
+export const FREE_FILMS = {
+  videos: Number(process.env.FREE_VIDEO_LIMIT ?? 20),
+  seconds: 4,
+  perDevice: 1,
+} as const;
+
 export const LIMITS = {
   /** Largest face image the API routes accept (base64 decoded). */
   maxUploadBytes: 4 * 1024 * 1024,

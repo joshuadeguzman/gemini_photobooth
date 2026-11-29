@@ -1,7 +1,8 @@
-import { LIMITS, VIDEO_MODEL, isVideoSeconds } from "@/config/models";
+import { FREE_FILMS, LIMITS, VIDEO_MODEL, isVideoSeconds } from "@/config/models";
 import { STYLES, type StyleId } from "@/config/prompts";
 import { buildPrompt } from "@/lib/prompt";
-import { CLIENT_HEADER, errorResponse, parseImageDataUrl, resolveKey } from "@/lib/server/gemini";
+import { CLIENT_HEADER, boothKey, errorResponse, parseImageDataUrl, userKey } from "@/lib/server/gemini";
+import { claimFreeFilm, freeFilmsOn, releaseFreeFilm } from "@/lib/server/freeFilms";
 import { runningJobFor, startVideoJob } from "@/lib/server/videoJobs";
 import { sceneById } from "@/scenes";
 
@@ -18,8 +19,10 @@ export const maxDuration = 300;
  * 409: { error: "busy", id } when this browser already has a video running
  */
 export async function POST(req: Request): Promise<Response> {
-  const key = resolveKey(req);
-  if (!key) return errorResponse("nokey");
+  // The visitor's own key always wins. Without one, the booth key pays for a
+  // capped free film (see freeFilms.ts). Without either, there is nothing to spend.
+  const own = userKey(req);
+  if (!own && !freeFilmsOn()) return errorResponse("nokey");
 
   const clientId = req.headers.get(CLIENT_HEADER) ?? "";
   if (!/^[a-zA-Z0-9-]{8,64}$/.test(clientId)) return errorResponse("bad_request");
@@ -41,7 +44,20 @@ export async function POST(req: Request): Promise<Response> {
     return errorResponse("bad_request");
   }
 
-  const prompt = buildPrompt({ scene, style, out: "video", seconds }).text;
-  const job = await startVideoJob({ key, clientId, prompt, face, seconds });
-  return Response.json({ id: job.id, prompt }, { status: 202, headers: { "cache-control": "no-store" } });
+  let key = own;
+  let length: number = seconds;
+  let onFail: (() => Promise<void>) | undefined;
+  let free = false;
+  if (!key) {
+    const claim = await claimFreeFilm(clientId);
+    if (!claim.ok) return errorResponse(claim.reason);
+    key = boothKey()!;
+    length = FREE_FILMS.seconds; // free films are always the short, cheap length
+    onFail = () => releaseFreeFilm(clientId, claim.slot);
+    free = true;
+  }
+
+  const prompt = buildPrompt({ scene, style, out: "video", seconds: length }).text;
+  const job = await startVideoJob({ key, clientId, prompt, face, seconds: length, onFail });
+  return Response.json({ id: job.id, prompt, free, seconds: length }, { status: 202, headers: { "cache-control": "no-store" } });
 }

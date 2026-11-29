@@ -45,6 +45,8 @@ export interface StartArgs {
   prompt: string;
   face: { mimeType: string; data: string };
   seconds: number;
+  /** Called if the job fails, e.g. to give a free-film slot back. */
+  onFail?: () => Promise<void>;
 }
 
 /** Shape of the part of an Omni interaction we read. */
@@ -62,6 +64,7 @@ export async function startVideoJob(a: StartArgs): Promise<VideoJob> {
     Object.assign(job, patch, { finishedAt: Date.now() });
     await saveJob(job);
     await setLock(a.clientId, null);
+    if (job.status === "failed") await a.onFail?.().catch(() => undefined);
   };
 
   const run = async () => {

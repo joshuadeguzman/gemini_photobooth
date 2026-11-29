@@ -81,13 +81,24 @@ Films in `gallery/` are committed and bundled with the deployment. They show rea
    - **Private stores, the default, are recommended.** Films of real people are then only served through the app, behind the passcode, in pieces of up to 4 MB, under Vercel's 4.5 MB response limit.
    - With a public store, set `BLOB_ACCESS=public` and the browser loads films straight from the Blob CDN, at unguessable URLs.
 3. **Optional: set `BOOTH_PASSCODE`** (see below) to keep strangers out. Without it, the booth is open to anyone with the link, which is fine when visitors bring their own Gemini keys: the free preview costs nothing and their videos are billed to them.
-4. **Optional: set `GEMINI_API_KEY`** for a shared booth key. Only do this with the passcode on, because anyone who gets in can spend it.
+4. **Optional: set `GEMINI_API_KEY` to give away free films** (see below).
 
 How video works on Vercel:
 - The Omni call keeps running after the start request answers, kept alive with `waitUntil` for up to 300 s (`maxDuration` on `/api/video`).
 - The browser polls the job status, which is stored in Blob.
 - When the job is done, the browser downloads the MP4 in pieces.
 - Job files expire after a day.
+
+## Free films on the booth's key
+
+Set `GEMINI_API_KEY` on the server, and the booth pays for the **first 20 films**: one per guest, always 4 seconds.
+
+- **Spend is capped** at 20 × about $0.28, roughly **$5.60**. Change the number with `FREE_VIDEO_LIMIT`; `0` turns free films off.
+- **The count is exact.** Each free film claims a numbered slot in Blob storage, and Blob refuses to overwrite an existing slot. So the cap holds even when many guests press Roll it at the same moment, and a test checks this with 30 guests at once.
+- **Failures give their slot back.** If Gemini refuses or fails, the slot is released.
+- **Guests' own keys always come first.** A guest who pastes a key uses theirs and never touches the free films.
+- **When the free films run out,** the booth says so and offers the free pixel preview, or a guest's own key.
+- **The booth key is never used for anything else.** Photos and longer videos always need the guest's own key.
 
 ## Passcode gate (for deployments)
 

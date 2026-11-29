@@ -1,17 +1,21 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { classifyError, parseImageDataUrl, resolveKey } from "@/lib/server/gemini";
+import { boothKey, classifyError, parseImageDataUrl, resolveKey, userKey } from "@/lib/server/gemini";
 
 const req = (h: Record<string, string> = {}) => new Request("http://x/api", { headers: h });
-const KEY = "AIzaTEST_" + "x".repeat(30);
+const KEY = "test-visitor-key-" + "x".repeat(30);
 
 describe("resolveKey", () => {
   afterEach(() => { delete process.env.GEMINI_API_KEY; });
   it("uses the browser header when the server has no key", () => {
     expect(resolveKey(req({ "x-gemini-key": KEY }))).toBe(KEY);
   });
-  it("prefers the server key", () => {
+  it("never hands out the booth key for ordinary calls", () => {
     process.env.GEMINI_API_KEY = "server-key-0123456789abcdef";
-    expect(resolveKey(req({ "x-gemini-key": KEY }))).toBe("server-key-0123456789abcdef");
+    // The visitor's own key wins; the booth key is only spent through the free-film cap.
+    expect(resolveKey(req({ "x-gemini-key": KEY }))).toBe(KEY);
+    expect(userKey(req({ "x-gemini-key": KEY }))).toBe(KEY);
+    expect(resolveKey(req())).toBeNull();
+    expect(boothKey()).toBe("server-key-0123456789abcdef");
   });
   it("rejects missing or junk keys", () => {
     expect(resolveKey(req())).toBeNull();

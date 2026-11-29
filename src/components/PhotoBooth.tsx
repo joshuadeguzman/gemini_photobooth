@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IMAGE_MODEL, LIMITS, OUTPUTS, VIDEO_MODEL, estimateVideoUsd, formatUsd } from "@/config/models";
 import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
-import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo } from "@/lib/client/api";
+import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo, type FreeInfo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
 import { isMuted, setMuted, sfx, startDeveloping } from "@/lib/client/sfx";
 import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
@@ -86,6 +86,7 @@ export function PhotoBooth() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [serverKey, setServerKey] = useState(false);
+  const [free, setFree] = useState<FreeInfo | null>(null);
   const [storage, setStorage] = useState<"blob" | "local">("local");
   const [localKey, setLocalKey] = useState("");
   const [over, setOver] = useState(false);
@@ -110,6 +111,19 @@ export function PhotoBooth() {
   }, []);
 
   const hasKey = serverKey || localKey.length > 0;
+  /** No key of their own, so this film is one of the booth's free ones. */
+  const usingFree = !localKey && serverKey && !!free;
+  const freeGoneHere = !localKey && !!free?.on && (free.left === 0 || free.usedHere);
+  const refreshConfig = useCallback(() => {
+    void fetchConfig().then((c) => {
+      setServerKey(c.serverKey);
+      setFree(c.free ?? null);
+    });
+  }, []);
+  // Free films are always the short length.
+  useEffect(() => {
+    if (usingFree && free && seconds !== free.seconds) setSeconds(free.seconds);
+  }, [usingFree, free, seconds]);
   const scene = sceneById(sceneId) ?? SCENES[0]!;
 
   // Mutable mirror of what the render loop needs, so the loop never re-subscribes.
@@ -142,6 +156,7 @@ export function PhotoBooth() {
     setLocalKey(keyStore.get());
     void fetchConfig().then((c) => {
       setServerKey(c.serverKey);
+      setFree(c.free ?? null);
       setStorage(c.storage ?? "local");
     });
   }, []);
@@ -329,6 +344,7 @@ export function PhotoBooth() {
     setResult(res);
     setShared("no");
     setPhase("result");
+    if (gem) refreshConfig(); // free films left / used on this device
     if (res.fallback) sfx.sad();
     else sfx.tada();
     go("result");
@@ -519,7 +535,7 @@ export function PhotoBooth() {
                 <>
                   <p className="label">Length</p>
                   <div className="seg" role="group" aria-label="Length">
-                    {VIDEO_MODEL.durations.map((s) => (
+                    {(usingFree && free ? [free.seconds] : VIDEO_MODEL.durations).map((s) => (
                       <button key={s} type="button" aria-pressed={seconds === s} onClick={() => setSeconds(s)}>
                         {s}s
                       </button>
@@ -550,12 +566,30 @@ export function PhotoBooth() {
   
               {mode === "free" ? (
                 <p className="note">
-                  The free preview is drawn in your browser: pixel layers with a moving camera. {face && !face.jpeg ? "Gemini needs a real photo, not the sample face." : hasKey ? "" : "Add a Gemini key (top right) to make a real photo or video."}
+                  The free preview is drawn in your browser: pixel layers with a moving camera.{" "}
+                {face && !face.jpeg
+                  ? "Gemini needs a real photo, not the sample face."
+                  : freeGoneHere
+                    ? free?.usedHere
+                      ? "You already made your free film. Add your own Gemini key (top right) for more."
+                      : "The booth's free films are all gone! Add your own Gemini key (top right) to keep going."
+                    : hasKey
+                      ? ""
+                      : "Add a Gemini key (top right) to make a real photo or video."}
                 </p>
               ) : (
                 <>
                   <p className="note">
-                    {out === "photo" ? `${IMAGE_MODEL.label} makes a 3:4 photo.` : `${VIDEO_MODEL.label} makes a ${seconds}s vertical video with sound.`} Estimated cost on your key: <b>{gemPrice}</b>. Image and video generation need a key with billing.
+                    {out === "photo" ? `${IMAGE_MODEL.label} makes a 3:4 photo.` : `${VIDEO_MODEL.label} makes a ${seconds}s vertical video with sound.`}{" "}
+                    {usingFree && free ? (
+                      <>
+                        <b>Free film on us!</b> {free.left} of {free.limit} left, one per guest.
+                      </>
+                    ) : (
+                      <>
+                        Estimated cost on your key: <b>{gemPrice}</b>. Image and video generation need a key with billing.
+                      </>
+                    )}
                   </p>
                   <label className="check">
                     <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="consent" />
@@ -669,7 +703,7 @@ export function PhotoBooth() {
 
       {settingsOpen && (
         <SettingsSheet
-          serverKey={serverKey}
+          free={free}
           localKey={localKey}
           onSave={(k) => { keyStore.set(k); setLocalKey(keyStore.get()); }}
           onClear={() => { keyStore.clear(); setLocalKey(""); }}
@@ -680,10 +714,16 @@ export function PhotoBooth() {
       {confirmOpen && (
         <div className="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title" onClick={() => setConfirmOpen(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
-            <h3 id="confirm-title">Make this video?</h3>
-            <p>
-              A {seconds}-second {VIDEO_MODEL.resolution} video from {VIDEO_MODEL.label} costs about <b>{formatUsd(estimateVideoUsd(seconds))}</b> on {serverKey ? "the booth's" : "your"} Gemini key. It can take a minute or two. One video at a time.
-            </p>
+            <h3 id="confirm-title">{usingFree ? "Make your free film?" : "Make this video?"}</h3>
+            {usingFree && free ? (
+              <p>
+                This {seconds}-second film is <b>on us</b>. You get one free film, and there are {free.left} of {free.limit} left. It can take a minute or two.
+              </p>
+            ) : (
+              <p>
+                A {seconds}-second {VIDEO_MODEL.resolution} video from {VIDEO_MODEL.label} costs about <b>{formatUsd(estimateVideoUsd(seconds))}</b> on your Gemini key. It can take a minute or two. One video at a time.
+              </p>
+            )}
             <div className="actions">
               <button className="btn ghost" type="button" onClick={() => setConfirmOpen(false)}>Cancel</button>
               <button className="btn primary" type="button" onClick={() => void snap(true)} autoFocus>

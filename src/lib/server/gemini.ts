@@ -17,19 +17,28 @@ export function serverKeyConfigured(): boolean {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
-export function resolveKey(req: Request): string | null {
-  const env = process.env.GEMINI_API_KEY?.trim();
-  if (env) return env;
+/** The key the visitor pasted in their browser, if it looks like a key. */
+export function userKey(req: Request): string | null {
   const k = req.headers.get(KEY_HEADER)?.trim();
   if (!k || k.length < 20 || k.length > 200 || /\s/.test(k)) return null;
   return k;
+}
+
+/** The booth's own key. Only spent on free films (see freeFilms.ts), never on anything else. */
+export function boothKey(): string | null {
+  return process.env.GEMINI_API_KEY?.trim() || null;
+}
+
+/** For photos: only the visitor's own key. The booth key is reserved for the capped free films. */
+export function resolveKey(req: Request): string | null {
+  return userKey(req);
 }
 
 export function client(key: string): GoogleGenAI {
   return new GoogleGenAI({ apiKey: key, apiVersion: API_VERSION });
 }
 
-export type ErrorKind = "nokey" | "badkey" | "billing" | "quota" | "blocked" | "bad_request" | "model" | "timeout" | "server";
+export type ErrorKind = "nokey" | "badkey" | "billing" | "quota" | "blocked" | "bad_request" | "model" | "timeout" | "server" | "free_gone" | "free_used";
 
 export const FRIENDLY: Record<ErrorKind, string> = {
   nokey: "Add a Gemini API key in Settings to make the real thing. Until then, here is your free pixel preview.",
@@ -40,11 +49,13 @@ export const FRIENDLY: Record<ErrorKind, string> = {
   bad_request: "Gemini did not accept that request. Here is your free pixel preview instead.",
   model: "That Gemini model is not available for this key. Check src/config/models.ts. Here is your free pixel preview instead.",
   timeout: "Gemini took too long. Here is your free pixel preview instead.",
+  free_gone: "The free films are all gone! Add your own Gemini key to keep going. Here is your free pixel preview instead.",
+  free_used: "You already made your free film on this device. Add your own Gemini key for more. Here is your free pixel preview instead.",
   server: "Something went wrong on our side. Here is your free pixel preview instead.",
 };
 
 export const STATUS: Record<ErrorKind, number> = {
-  nokey: 401, badkey: 401, billing: 402, quota: 429, blocked: 422, bad_request: 400, model: 502, timeout: 504, server: 502,
+  nokey: 401, badkey: 401, billing: 402, quota: 429, blocked: 422, bad_request: 400, model: 502, timeout: 504, server: 502, free_gone: 429, free_used: 429,
 };
 
 /** Map any SDK or HTTP error to one of our kinds. Never echoes the raw message (it could contain request data). */
