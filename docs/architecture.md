@@ -29,7 +29,8 @@ src/
     client/api.ts     key storage, fetch wrappers, video polling with backoff
     client/exporter.ts PNG / WebM export, downloads
     server/gemini.ts  key resolution, error mapping, input checks
-    server/videoJobs.ts in-memory video jobs
+    server/videoJobs.ts video jobs: start, status, result (waitUntil keeps the Omni call alive)
+    server/storage.ts  job + gallery storage: memory/disk locally, Vercel Blob when BLOB_READ_WRITE_TOKEN is set
     server/gallery.ts  gallery folder: list, file-name rules, new names
   scenes/
     types.ts          the SceneDef contract
@@ -59,7 +60,14 @@ Omni (`ai.interactions.create`) is a single synchronous call that can take minut
 
 `localStorage["pbc.activeVideo"]` remembers the job, so a reload resumes the same job instead of paying for a second video.
 
-Jobs live in server memory. A restart forgets them, which is fine for a local booth. To deploy this on serverless, move jobs to a queue or a KV store.
+Jobs are stored by `src/lib/server/storage.ts`:
+
+- **Locally** they live in memory, which is fine for one booth laptop.
+- **On Vercel** (with `BLOB_READ_WRITE_TOKEN`), they live in Vercel Blob:
+  - Job status is `jobs/<uuid>.json` and the video is `jobs/<uuid>-<random>.mp4`. Both expire after a day.
+  - The per-browser lock is `clients/<id>.json`.
+  - Any instance can answer a status check. The file route redirects to the Blob CDN, so big videos never pass through a function.
+- **The Omni call** survives the start response through `waitUntil`, up to `maxDuration = 300` s.
 
 ## Free 3D preview
 

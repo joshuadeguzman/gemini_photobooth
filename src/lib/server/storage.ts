@@ -1,0 +1,141 @@
+import "server-only";
+import { copy, get, list, put, setTtl } from "@vercel/blob";
+
+/**
+ * Where video jobs and gallery films live.
+ *
+ *   memory + disk  Local booth (default). Jobs in this process's memory,
+ *                  gallery films in ./gallery.
+ *   Vercel Blob    When BLOB_READ_WRITE_TOKEN is set (add a Blob store to the
+ *                  Vercel project). Needed on serverless, where requests land on
+ *                  different instances and the file system is read-only.
+ *
+ * Blob objects are public but unguessable (UUIDs and random suffixes). Job
+ * files expire after JOB_TTL_DAYS. Videos are fetched by the browser straight
+ * from the Blob CDN, so big files never pass through a function response.
+ */
+export const usingBlob = (): boolean => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+
+const JOB_TTL_DAYS = 1;
+
+export interface JobRecord {
+  id: string;
+  clientId: string;
+  status: "running" | "done" | "failed";
+  startedAt: number;
+  finishedAt?: number;
+  error?: string;
+  mimeType?: string;
+  /** Blob mode: where the finished video is. */
+  videoUrl?: string;
+}
+
+/* ---------- memory (local) ---------- */
+const g = globalThis as unknown as { __pbcJobs?: Map<string, JobRecord>; __pbcVideos?: Map<string, Buffer>; __pbcLocks?: Map<string, string> };
+const memJobs = (g.__pbcJobs ??= new Map());
+const memVideos = (g.__pbcVideos ??= new Map());
+const memLocks = (g.__pbcLocks ??= new Map());
+
+/* ---------- blob helpers ---------- */
+async function blobJson<T>(pathname: string): Promise<T | null> {
+  try {
+    const r = await get(pathname, { access: "public", useCache: false });
+    if (!r || r.statusCode !== 200) return null;
+    return (await new Response(r.stream).json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function putJson(pathname: string, data: unknown): Promise<void> {
+  await put(pathname, JSON.stringify(data), {
+    access: "public",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+    cacheControlMaxAge: 60,
+  });
+}
+
+/* ---------- jobs ---------- */
+export async function saveJob(rec: JobRecord): Promise<void> {
+  if (!usingBlob()) {
+    memJobs.set(rec.id, { ...rec });
+    return;
+  }
+  await putJson(`jobs/${rec.id}.json`, rec);
+  await setTtl(`jobs/${rec.id}.json`, { ttlDays: JOB_TTL_DAYS }).catch(() => undefined);
+}
+
+export async function loadJob(id: string): Promise<JobRecord | null> {
+  if (!usingBlob()) return memJobs.get(id) ?? null;
+  return blobJson<JobRecord>(`jobs/${id}.json`);
+}
+
+/** Store the finished video. Returns its Blob URL in Blob mode. */
+export async function saveVideo(id: string, video: Buffer, mimeType: string): Promise<string | undefined> {
+  if (!usingBlob()) {
+    memVideos.set(id, video);
+    return undefined;
+  }
+  const r = await put(`jobs/${id}.mp4`, video, { access: "public", addRandomSuffix: true, contentType: mimeType });
+  await setTtl(r.url, { ttlDays: JOB_TTL_DAYS }).catch(() => undefined);
+  return r.url;
+}
+
+/** Memory mode only: hand over the video once and free it. */
+export function takeMemoryVideo(id: string): Buffer | null {
+  const v = memVideos.get(id) ?? null;
+  memVideos.delete(id);
+  memJobs.delete(id);
+  return v;
+}
+
+export function forgetMemoryJobsOlderThan(ms: number): void {
+  const now = Date.now();
+  for (const [id, j] of memJobs) if (now - j.startedAt > ms) { memJobs.delete(id); memVideos.delete(id); }
+}
+
+/* ---------- one running video per browser ---------- */
+export async function lockFor(clientId: string): Promise<string | null> {
+  if (!usingBlob()) return memLocks.get(clientId) ?? null;
+  return (await blobJson<{ id: string }>(`clients/${clientId}.json`))?.id ?? null;
+}
+
+export async function setLock(clientId: string, jobId: string | null): Promise<void> {
+  if (!usingBlob()) {
+    if (jobId) memLocks.set(clientId, jobId);
+    else memLocks.delete(clientId);
+    return;
+  }
+  await putJson(`clients/${clientId}.json`, { id: jobId });
+  await setTtl(`clients/${clientId}.json`, { ttlDays: JOB_TTL_DAYS }).catch(() => undefined);
+}
+
+/* ---------- gallery ---------- */
+export interface BlobFilm {
+  file: string;
+  url: string;
+  uploadedAt: number;
+}
+
+export async function listBlobFilms(): Promise<BlobFilm[]> {
+  if (!usingBlob()) return [];
+  const out: BlobFilm[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await list({ prefix: "gallery/", cursor, limit: 1000 });
+    for (const b of page.blobs) {
+      const file = b.pathname.slice("gallery/".length);
+      if (file.endsWith(".mp4")) out.push({ file, url: b.url, uploadedAt: new Date(b.uploadedAt).getTime() });
+    }
+    cursor = page.hasMore ? page.cursor : undefined;
+  } while (cursor);
+  return out;
+}
+
+/** Copy a finished job video into the gallery (Blob to Blob, nothing passes through us). */
+export async function copyJobToGallery(videoUrl: string, file: string): Promise<string> {
+  const r = await copy(videoUrl, `gallery/${file}`, { access: "public", addRandomSuffix: false, contentType: "video/mp4" });
+  return r.url;
+}

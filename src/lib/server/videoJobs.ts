@@ -1,56 +1,42 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { waitUntil } from "@vercel/functions";
 import { LIMITS, VIDEO_MODEL } from "@/config/models";
 import { classifyError, client, logGeminiError, type ErrorKind } from "./gemini";
+import { forgetMemoryJobsOlderThan, loadJob, lockFor, saveJob, saveVideo, setLock, type JobRecord } from "./storage";
 
 /**
- * Omni has no background mode, and one call can take minutes. So the server runs
- * each video as a job in memory:
+ * Omni has no background mode, and one call can take minutes. So each video is a job:
  *
  *   POST /api/video          start a job, returns { id }
  *   GET  /api/video/status   { status: "running" | "done" | "failed", elapsedMs, error? }
- *   GET  /api/video/file     streams the finished MP4 once, then frees it
+ *   GET  /api/video/file     the finished MP4 (redirect to Blob, or streamed from memory)
  *
- * The API key lives only inside the running call. It is not kept on the job.
- * Jobs are forgotten after LIMITS.videoJobTtlMs. No database: restart = jobs gone.
+ * The Omni call keeps running after POST answers: `waitUntil` tells Vercel to keep
+ * the function alive until it ends (up to the route's maxDuration). Job state lives
+ * in storage.ts: memory locally, Vercel Blob on serverless, so any instance can
+ * answer the status check.
+ *
+ * The API key lives only inside the running call. It is never stored.
  */
 
-export interface VideoJob {
-  id: string;
-  clientId: string;
-  status: "running" | "done" | "failed";
-  startedAt: number;
-  finishedAt?: number;
-  error?: ErrorKind;
-  video?: Buffer;
-  mimeType?: string;
+export type VideoJob = JobRecord;
+
+export async function getJob(id: string): Promise<VideoJob | null> {
+  forgetMemoryJobsOlderThan(LIMITS.videoJobTtlMs + LIMITS.videoCallTimeoutMs);
+  const j = await loadJob(id);
+  // A job that ran past the call timeout without finishing was lost (instance died).
+  if (j && j.status === "running" && Date.now() - j.startedAt > LIMITS.videoCallTimeoutMs + 60_000) {
+    return { ...j, status: "failed", error: "timeout" };
+  }
+  return j;
 }
 
-const g = globalThis as unknown as { __pbcJobs?: Map<string, VideoJob> };
-const jobs: Map<string, VideoJob> = (g.__pbcJobs ??= new Map());
-
-function sweep(): void {
-  const now = Date.now();
-  for (const [id, j] of jobs) if (now - j.startedAt > LIMITS.videoJobTtlMs + LIMITS.videoCallTimeoutMs) jobs.delete(id);
-}
-
-export function getJob(id: string): VideoJob | undefined {
-  sweep();
-  return jobs.get(id);
-}
-
-export function runningJobFor(clientId: string): VideoJob | undefined {
-  sweep();
-  for (const j of jobs.values()) if (j.clientId === clientId && j.status === "running") return j;
-  return undefined;
-}
-
-export function takeVideo(id: string): { video: Buffer; mimeType: string } | null {
-  const j = jobs.get(id);
-  if (!j || j.status !== "done" || !j.video) return null;
-  const out = { video: j.video, mimeType: j.mimeType ?? "video/mp4" };
-  jobs.delete(id);
-  return out;
+export async function runningJobFor(clientId: string): Promise<VideoJob | null> {
+  const id = await lockFor(clientId);
+  if (!id) return null;
+  const j = await getJob(id);
+  return j && j.status === "running" ? j : null;
 }
 
 export interface StartArgs {
@@ -67,14 +53,15 @@ interface OmniResult {
   output_video?: { data?: string; uri?: string; mime_type?: string };
 }
 
-export function startVideoJob(a: StartArgs): VideoJob {
+export async function startVideoJob(a: StartArgs): Promise<VideoJob> {
   const job: VideoJob = { id: randomUUID(), clientId: a.clientId, status: "running", startedAt: Date.now() };
-  jobs.set(job.id, job);
+  await saveJob(job);
+  await setLock(a.clientId, job.id);
 
-  const fail = (kind: ErrorKind) => {
-    job.status = "failed";
-    job.error = kind;
-    job.finishedAt = Date.now();
+  const finish = async (patch: Partial<VideoJob>) => {
+    Object.assign(job, patch, { finishedAt: Date.now() });
+    await saveJob(job);
+    await setLock(a.clientId, null);
   };
 
   const run = async () => {
@@ -102,31 +89,33 @@ export function startVideoJob(a: StartArgs): VideoJob {
       const out = res?.output_video;
       if (res?.status && res.status !== "completed") {
         console.warn(`[gemini] video ended with status ${res.status}`);
-        return fail("blocked");
+        return finish({ status: "failed", error: "blocked" });
       }
+      let video: Buffer;
       if (out?.data) {
-        job.video = Buffer.from(out.data, "base64");
+        video = Buffer.from(out.data, "base64");
       } else if (out?.uri && /^https:\/\/[a-z0-9.-]+\.googleapis\.com\//.test(out.uri)) {
         const r = await fetch(out.uri, { headers: { "x-goog-api-key": a.key } });
-        if (!r.ok) return fail(r.status === 403 ? "billing" : "server");
-        job.video = Buffer.from(await r.arrayBuffer());
+        if (!r.ok) return finish({ status: "failed", error: r.status === 403 ? "billing" : "server" });
+        video = Buffer.from(await r.arrayBuffer());
       } else {
         console.warn(`[gemini] video: no output_video in response (keys: ${Object.keys(res ?? {}).join(", ")})`);
-        return fail("blocked");
+        return finish({ status: "failed", error: "blocked" });
       }
-      job.mimeType = out?.mime_type ?? "video/mp4";
-      job.status = "done";
-      job.finishedAt = Date.now();
+      const mimeType = out?.mime_type ?? "video/mp4";
+      const videoUrl = await saveVideo(job.id, video, mimeType);
+      await finish({ status: "done", mimeType, videoUrl });
     } finally {
       clearTimeout(timer);
     }
   };
 
-  // Not awaited on purpose: the request returns right away and the browser polls.
-  run().catch((e) => {
-    const kind = classifyError(e);
+  const work = run().catch(async (e) => {
+    const kind: ErrorKind = classifyError(e);
     logGeminiError("video", e, a.key, kind);
-    fail(kind);
+    await finish({ status: "failed", error: kind }).catch(() => undefined);
   });
+  // Keep the serverless function alive until the video is done. Locally the promise just runs.
+  waitUntil(work);
   return job;
 }

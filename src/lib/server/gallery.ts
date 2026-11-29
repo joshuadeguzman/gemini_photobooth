@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { STYLES, type StyleId } from "@/config/prompts";
 import { sceneById } from "@/scenes";
+import { listBlobFilms } from "./storage";
 
 /**
  * The gallery is a plain folder of MP4s (default ./gallery, or GALLERY_DIR).
@@ -37,7 +38,29 @@ export function parseName(file: string): { sceneId: string; style: StyleId } | n
   return { sceneId: m[1]!, style: m[2] as StyleId };
 }
 
+function toItem(file: string, url: string, addedAt: number): GalleryItem {
+  const meta = parseName(file);
+  const scene = meta ? sceneById(meta.sceneId) : undefined;
+  return {
+    file,
+    url,
+    sceneId: scene?.id ?? "cebu",
+    place: scene?.name ?? "Cebu",
+    move: scene?.move ?? "",
+    style: meta ? STYLES[meta.style].name : "",
+    addedAt,
+  };
+}
+
+/** Films committed to gallery/ plus films added on a deployment (Vercel Blob), newest first. */
 export async function listGallery(): Promise<GalleryItem[]> {
+  const blob = (await listBlobFilms().catch(() => [])).filter((f) => isSafeName(f.file)).map((f) => toItem(f.file, f.url, f.uploadedAt));
+  const disk = await listDiskFilms();
+  const seen = new Set(blob.map((b) => b.file));
+  return [...blob, ...disk.filter((d) => !seen.has(d.file))].sort((a, b) => b.addedAt - a.addedAt);
+}
+
+async function listDiskFilms(): Promise<GalleryItem[]> {
   let names: string[];
   try {
     names = await fs.readdir(GALLERY_DIR);
@@ -47,21 +70,11 @@ export async function listGallery(): Promise<GalleryItem[]> {
   const items: GalleryItem[] = [];
   for (const file of names) {
     if (!isSafeName(file)) continue;
-    const meta = parseName(file);
-    const scene = meta ? sceneById(meta.sceneId) : undefined;
     const st = await fs.stat(path.join(GALLERY_DIR, file)).catch(() => null);
     if (!st?.isFile()) continue;
-    items.push({
-      file,
-      url: `/api/gallery/${file}`,
-      sceneId: scene?.id ?? "cebu",
-      place: scene?.name ?? "Cebu",
-      move: scene?.move ?? "",
-      style: meta ? STYLES[meta.style].name : "",
-      addedAt: st.mtimeMs,
-    });
+    items.push(toItem(file, `/api/gallery/${file}`, st.mtimeMs));
   }
-  return items.sort((a, b) => b.addedAt - a.addedAt);
+  return items;
 }
 
 export function newFileName(sceneId: string, style: StyleId, now = new Date()): string {

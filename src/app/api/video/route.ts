@@ -7,6 +7,8 @@ import { sceneById } from "@/scenes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** The Omni call keeps this function alive via waitUntil, up to this many seconds. */
+export const maxDuration = 300;
 
 /**
  * POST /api/video  (start a video job)
@@ -22,7 +24,7 @@ export async function POST(req: Request): Promise<Response> {
   const clientId = req.headers.get(CLIENT_HEADER) ?? "";
   if (!/^[a-zA-Z0-9-]{8,64}$/.test(clientId)) return errorResponse("bad_request");
 
-  const busy = runningJobFor(clientId);
+  const busy = await runningJobFor(clientId);
   if (busy) return Response.json({ error: "busy", id: busy.id, message: "A video is already being made in this browser." }, { status: 409 });
 
   let body: Record<string, unknown>;
@@ -40,6 +42,6 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const prompt = buildPrompt({ scene, style, out: "video", seconds }).text;
-  const job = startVideoJob({ key, clientId, prompt, face, seconds });
+  const job = await startVideoJob({ key, clientId, prompt, face, seconds });
   return Response.json({ id: job.id, prompt }, { status: 202, headers: { "cache-control": "no-store" } });
 }

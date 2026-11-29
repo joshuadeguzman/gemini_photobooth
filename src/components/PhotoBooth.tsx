@@ -43,6 +43,7 @@ interface Result {
   image?: string; // data URL from Nano Banana
   imageEl?: HTMLImageElement;
   videoUrl?: string; // object URL of the Omni MP4
+  jobId?: string; // the video job, used by "Add to gallery" on deployments
   fallback?: string; // why we show the free preview instead of Gemini
 }
 
@@ -83,6 +84,7 @@ export function PhotoBooth() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [serverKey, setServerKey] = useState(false);
+  const [storage, setStorage] = useState<"blob" | "local">("local");
   const [localKey, setLocalKey] = useState("");
   const [over, setOver] = useState(false);
   const [busySaving, setBusySaving] = useState(false);
@@ -114,7 +116,10 @@ export function PhotoBooth() {
 
   useEffect(() => {
     setLocalKey(keyStore.get());
-    void fetchConfig().then((c) => setServerKey(c.serverKey));
+    void fetchConfig().then((c) => {
+      setServerKey(c.serverKey);
+      setStorage(c.storage ?? "local");
+    });
   }, []);
 
   useEffect(() => {
@@ -256,7 +261,7 @@ export function PhotoBooth() {
             const blob = await waitForVideo(started.id, (ms) => {
               live.current.progress = Math.min(0.97, 1 - Math.exp(-ms / LIMITS.videoTypicalMs));
             });
-            res = { ...base, videoUrl: URL.createObjectURL(blob) };
+            res = { ...base, videoUrl: URL.createObjectURL(blob), jobId: started.id };
           } finally {
             activeVideo.clear();
           }
@@ -329,12 +334,12 @@ export function PhotoBooth() {
     if (!result?.videoUrl || shared === "saving" || shared === "done") return;
     setShared("saving");
     try {
-      const blob = await (await fetch(result.videoUrl)).blob();
-      const r = await fetch("/api/gallery", {
-        method: "POST",
-        headers: { "content-type": "video/mp4", "x-scene": result.sceneId, "x-style": result.style, "x-gallery-consent": "yes" },
-        body: blob,
-      });
+      const headers = { "x-scene": result.sceneId, "x-style": result.style, "x-gallery-consent": "yes" };
+      // Deployments copy the film inside Blob storage by job id; a local booth uploads the bytes.
+      const r =
+        storage === "blob" && result.jobId
+          ? await fetch("/api/gallery", { method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ jobId: result.jobId }) })
+          : await fetch("/api/gallery", { method: "POST", headers: { ...headers, "content-type": "video/mp4" }, body: await (await fetch(result.videoUrl)).blob() });
       if (!r.ok) throw new Error("upload failed");
       setShared("done");
       setToast("Added to the gallery!");

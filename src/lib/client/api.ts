@@ -53,6 +53,8 @@ function headers(): HeadersInit {
 
 export interface ServerConfig {
   serverKey: boolean;
+  /** "blob" on deployments with a Blob store, "local" otherwise. */
+  storage?: "blob" | "local";
 }
 
 export async function fetchConfig(): Promise<ServerConfig> {

@@ -3,6 +3,8 @@ import path from "node:path";
 import { STYLES, type StyleId } from "@/config/prompts";
 import { GALLERY_DIR, GALLERY_MAX_BYTES, listGallery, newFileName } from "@/lib/server/gallery";
 import { sceneById } from "@/scenes";
+import { copyJobToGallery, usingBlob } from "@/lib/server/storage";
+import { getJob } from "@/lib/server/videoJobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,13 +16,25 @@ export async function GET(): Promise<Response> {
 
 /**
  * POST /api/gallery  (opt-in "Add to gallery")
- * body: the MP4 bytes (content-type video/mp4)
  * headers: x-scene, x-style, x-gallery-consent: yes
+ * Blob mode (deployments): JSON body { jobId }. The finished job video is copied
+ *   inside Blob storage, so nothing big passes through this function.
+ * Disk mode (local booth): body is the MP4 bytes (content-type video/mp4).
  */
 export async function POST(req: Request): Promise<Response> {
+  const sceneB = sceneById(req.headers.get("x-scene") ?? "");
+  const styleB = req.headers.get("x-style") ?? "";
+  if (usingBlob()) {
+    if (!sceneB || !(styleB in STYLES) || req.headers.get("x-gallery-consent") !== "yes") return Response.json({ error: "bad_request" }, { status: 400 });
+    const body = (await req.json().catch(() => ({}))) as { jobId?: unknown };
+    const job = typeof body.jobId === "string" && /^[0-9a-f-]{36}$/.test(body.jobId) ? await getJob(body.jobId) : null;
+    if (!job?.videoUrl) return Response.json({ error: "missing" }, { status: 404 });
+    const file = newFileName(sceneB.id, styleB as StyleId);
+    await copyJobToGallery(job.videoUrl, file);
+    return Response.json({ file }, { status: 201 });
+  }
   if (process.env.VERCEL) {
-    // Serverless file systems are read-only: add films by committing them to gallery/.
-    return Response.json({ error: "read_only", message: "This deployment can't save films. Add them to gallery/ in the repo." }, { status: 501 });
+    return Response.json({ error: "read_only", message: "Add a Vercel Blob store to save films on this deployment." }, { status: 501 });
   }
   const scene = sceneById(req.headers.get("x-scene") ?? "");
   const style = req.headers.get("x-style") ?? "";

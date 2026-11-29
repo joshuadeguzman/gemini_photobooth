@@ -1,24 +1,27 @@
-import { takeVideo } from "@/lib/server/videoJobs";
+import { takeMemoryVideo } from "@/lib/server/storage";
+import { getJob } from "@/lib/server/videoJobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/video/file?id=<job id> streams the finished MP4 once, then the server forgets it. */
+/**
+ * GET /api/video/file?id=<job id>
+ * Blob mode: redirects to the video on the Blob CDN (no size limit, no function bandwidth).
+ * Memory mode: streams the MP4 once, then the server forgets it.
+ */
 export async function GET(req: Request): Promise<Response> {
   const id = new URL(req.url).searchParams.get("id") ?? "";
-  const out = /^[0-9a-f-]{36}$/.test(id) ? takeVideo(id) : null;
-  if (!out) return Response.json({ status: "missing" }, { status: 404 });
-  const bytes = new Uint8Array(out.video);
-  const stream = new ReadableStream<Uint8Array>({
-    start(c) {
-      const step = 256 * 1024;
-      for (let i = 0; i < bytes.length; i += step) c.enqueue(bytes.subarray(i, i + step));
-      c.close();
-    },
-  });
-  return new Response(stream, {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return Response.json({ status: "missing" }, { status: 404 });
+  const job = await getJob(id);
+  if (!job || job.status !== "done") return Response.json({ status: "missing" }, { status: 404 });
+  if (job.videoUrl) return Response.redirect(job.videoUrl, 302);
+
+  const video = takeMemoryVideo(id);
+  if (!video) return Response.json({ status: "missing" }, { status: 404 });
+  const bytes = new Uint8Array(video);
+  return new Response(bytes, {
     headers: {
-      "content-type": out.mimeType,
+      "content-type": job.mimeType ?? "video/mp4",
       "content-length": String(bytes.length),
       "cache-control": "no-store",
       "content-disposition": `inline; filename="pixel-booth-${id.slice(0, 8)}.mp4"`,

@@ -30,6 +30,21 @@ The page reads the folder on every visit, so new films show up right away.
 
 Films in `gallery/` are committed and bundled with the deployment. They show real people, so only commit films whose people agreed. On Vercel the file system is read-only, so "Add to gallery" works only on a local booth. On Vercel, add films by committing them. Set `GALLERY_DIR` in `.env.local` to keep the films somewhere else.
 
+## Deploy to Vercel
+
+1. Import the repo in Vercel. Every push to `main` deploys to production, and every pull request gets its own preview URL.
+2. **Add a Blob store.** In the project, open Storage, then create a Blob store and connect it. Vercel adds `BLOB_READ_WRITE_TOKEN` for you.
+   - On serverless, each request can land on a different instance, and the file system is read-only. So video jobs and "Add to gallery" films are kept in Blob there.
+   - Without a Blob store, the free preview works, but Gemini videos and gallery uploads do not.
+3. **Set `BOOTH_PASSCODE`** (see below), so strangers can't use the booth.
+4. **Optional: set `GEMINI_API_KEY`** for a shared booth key. Only do this with the passcode on, because anyone who gets in can spend it.
+
+How video works on Vercel:
+- The Omni call keeps running after the start request answers, kept alive with `waitUntil` for up to 300 s (`maxDuration` on `/api/video`).
+- The browser polls the job status, which is stored in Blob.
+- When the job is done, the browser fetches the MP4 straight from the Blob CDN.
+- Job files expire after a day.
+
 ## Passcode gate (for deployments)
 
 Set **`BOOTH_PASSCODE`** in your deployment's environment variables, for example in Vercel's Project Settings under Environment Variables. Every page and API route then sits behind a passcode screen.

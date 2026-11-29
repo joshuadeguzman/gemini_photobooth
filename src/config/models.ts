@@ -83,8 +83,11 @@ export const LIMITS = {
   poll: { firstMs: 3000, factor: 1.5, maxMs: 15000, timeoutMs: 8 * 60 * 1000 },
   /** Server keeps a finished video in memory this long, waiting for the browser to fetch it. */
   videoJobTtlMs: 15 * 60 * 1000,
-  /** Server-side safety cap on one Omni call. */
-  videoCallTimeoutMs: 7 * 60 * 1000,
+  /**
+   * Server-side safety cap on one Omni call. Keep it under the video route's
+   * maxDuration (300 s, the Vercel Hobby ceiling) so a slow call fails cleanly.
+   */
+  videoCallTimeoutMs: 285 * 1000,
   /** Typical Omni wall time, used only to animate the progress bar. */
   videoTypicalMs: 90 * 1000,
 } as const;
