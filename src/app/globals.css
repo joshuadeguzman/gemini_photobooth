@@ -79,7 +79,7 @@ button, input, select { font: inherit; color: inherit; }
   .drop { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; border: 3px dashed var(--color-muted); padding: 14px;
     cursor: pointer; background: rgba(255,255,255,.7); text-align: left; max-width: 30rem; margin: 0 auto; }
   .drop.over { border-color: var(--color-blue); background: #eef4ff; }
-  .drop canvas { width: 96px; height: 96px; image-rendering: pixelated; background: #efe8da; border-radius: 50%; }
+  .drop canvas { width: 96px; height: 96px; background: #efe8da; border-radius: 50%; }
   .drop b { font-family: var(--font-pixel); font-size: 19px; font-weight: 500; display: block; }
   .drop span { font-size: 14px; color: var(--color-muted); }
   .cam { max-width: 30rem; margin: 14px auto 0; border: 3px solid var(--color-ink); box-shadow: 4px 4px 0 var(--color-ink); background: #1d1f2b; position: relative; }

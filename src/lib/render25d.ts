@@ -59,13 +59,16 @@ export function layerView(cam: CameraState, depth: number): { scale: number; cx:
   return { scale, cx, cy };
 }
 
-let scratch: { c: HTMLCanvasElement; g: G } | null = null;
-function layerCanvas(): { c: HTMLCanvasElement; g: G } {
-  if (!scratch) {
-    const c = makeCanvas(W, H);
-    scratch = { c, g: ctx2d(c) };
+/** The hero layer is drawn at this multiple of the 90x120 grid so the face keeps detail. */
+export const HERO_SCALE = 4;
+
+const scratch: Record<number, { c: HTMLCanvasElement; g: G }> = {};
+function layerCanvas(scale = 1): { c: HTMLCanvasElement; g: G } {
+  if (!scratch[scale]) {
+    const c = makeCanvas(W * scale, H * scale);
+    scratch[scale] = { c, g: ctx2d(c) };
   }
-  return scratch;
+  return scratch[scale]!;
 }
 
 export interface ComposeOptions {
@@ -86,27 +89,33 @@ export function composeScene(target: G, scene: SceneDef, t: number, opts: Compos
   target.imageSmoothingEnabled = false;
   target.clearRect(0, 0, tw, th);
 
-  const place = (depth: number) => {
+  const place = (src: HTMLCanvasElement, depth: number) => {
     const v = layerView(cam, depth);
     const s = v.scale * k;
-    target.drawImage(c, tw / 2 - v.cx * s, th / 2 - v.cy * s, W * s, H * s);
+    target.drawImage(src, tw / 2 - v.cx * s, th / 2 - v.cy * s, W * s, H * s);
   };
 
-  const drawLayer = (depth: number, fn: (g: G) => void) => {
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, W, H);
-    g.imageSmoothingEnabled = false;
-    fn(g);
-    place(depth);
+  const drawLayer = (depth: number, fn: (g: G) => void, scale = 1) => {
+    const L = scale === 1 ? { c, g } : layerCanvas(scale);
+    L.g.setTransform(1, 0, 0, 1, 0, 0);
+    L.g.clearRect(0, 0, L.c.width, L.c.height);
+    L.g.setTransform(scale, 0, 0, scale, 0, 0);
+    L.g.imageSmoothingEnabled = false;
+    fn(L.g);
+    // Only smooth when shrinking a hi-res hero layer onto a small target.
+    target.imageSmoothingEnabled = scale > 1 && k < scale;
+    place(L.c, depth);
+    target.imageSmoothingEnabled = false;
   };
 
   const p = scene.preview;
   const back = p.layers.filter((l) => l.name !== "front");
   const front = p.layers.filter((l) => l.name === "front");
   for (const l of back) drawLayer(l.depth, (g2) => l.draw(g2, t));
-  if (opts.withHero !== false) drawLayer(p.heroDepth, (g2) => p.drawHero(g2, t, opts.face, scene.shirt));
+  if (opts.withHero !== false) drawLayer(p.heroDepth, (g2) => p.drawHero(g2, t, opts.face, scene.shirt), HERO_SCALE);
   for (const l of front) drawLayer(l.depth, (g2) => l.draw(g2, t));
   if (p.overlay) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     p.overlay(g, t);
     target.drawImage(c, 0, 0, tw, th);

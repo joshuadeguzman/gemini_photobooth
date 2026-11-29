@@ -13,7 +13,7 @@ import { IMAGE_MODEL, LIMITS, VIDEO_MODEL, estimateVideoUsd, formatUsd } from "@
 import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
-import { cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
+import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
 import { H, R, W, centerText, ctx2d, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
 import { composeScene } from "@/lib/render25d";
@@ -28,9 +28,9 @@ type Phase = "idle" | "count" | "dev" | "gen" | "result";
 type Mode = "free" | "gemini";
 
 interface Face {
-  small: HTMLCanvasElement; // 14x14 for the hero
-  big: HTMLCanvasElement; // 28x28 for the booth screen
-  thumb: HTMLCanvasElement; // 14x14 for the drop zone
+  small: HTMLCanvasElement; // FACE_PX.hero, drawn into the 14x14 head at 4x detail
+  big: HTMLCanvasElement; // same face, shown big on the booth screen
+  thumb: HTMLCanvasElement; // FACE_PX.thumb, smooth, for the drop zone
   jpeg: string | null; // head-and-shoulders crop for Gemini (null for the sample face)
 }
 
@@ -103,12 +103,12 @@ export function PhotoBooth() {
     const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
     const h = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
     const box = await detectFace(img);
-    const tight = cropToCanvas(img, faceCropRect(w, h, box, { margin: 1.5 }), 112);
+    const tight = cropToCanvas(img, faceCropRect(w, h, box, { margin: 1.5 }), 192);
     const wide = cropToCanvas(img, faceCropRect(w, h, box, { margin: 2.6, lift: 0.02 }), LIMITS.geminiFacePx);
     setFace({
-      small: pixelFace(tight, 14, 7),
-      big: pixelFace(tight, 28, 8),
-      thumb: pixelFace(tight, 14, 7),
+      small: pixelFace(tight, FACE_PX.hero, FACE_PX.levels),
+      big: pixelFace(tight, FACE_PX.hero, FACE_PX.levels),
+      thumb: pixelFace(tight, FACE_PX.thumb, 256),
       jpeg: wide.toDataURL("image/jpeg", 0.9),
     });
     setFaceLabel({ t: "That's you!", s: "Tap to change it." });
@@ -128,7 +128,7 @@ export function PhotoBooth() {
   );
 
   const useSample = () => {
-    setFace({ small: sampleFace(14), big: sampleFace(28), thumb: sampleFace(14), jpeg: null });
+    setFace({ small: sampleFace(FACE_PX.hero), big: sampleFace(FACE_PX.hero), thumb: sampleFace(FACE_PX.thumb), jpeg: null });
     setFaceLabel({ t: "Sample face", s: "Tap to change it." });
     setMode("free");
   };
@@ -544,10 +544,13 @@ function FaceThumb({ face }: { face: Face | null }) {
     const c = ref.current;
     if (!c) return;
     const g = ctx2d(c);
-    g.clearRect(0, 0, 14, 14);
-    if (face) g.drawImage(face.thumb, 0, 0);
+    g.clearRect(0, 0, FACE_PX.thumb, FACE_PX.thumb);
+    if (face) {
+      g.imageSmoothingEnabled = true;
+      g.drawImage(face.thumb, 0, 0, FACE_PX.thumb, FACE_PX.thumb);
+    }
   }, [face]);
-  return <canvas ref={ref} width={14} height={14} />;
+  return <canvas ref={ref} width={FACE_PX.thumb} height={FACE_PX.thumb} />;
 }
 
 /* ---------- booth screen ---------- */
@@ -616,7 +619,9 @@ function drawScreen(sg: G, t: number, L: Live, video: HTMLVideoElement | null) {
   rect(sg, 0, 0, W, H, "#1d1f2b");
   for (let y = 0; y < H; y += 3) rect(sg, 0, y, W, 1, "#23263a");
   if (L.step === "photo" && L.face) {
+    sg.imageSmoothingEnabled = true;
     sg.drawImage(L.face.big, 17, 26, 56, 56);
+    sg.imageSmoothingEnabled = false;
     centerText(sg, "HI!", 92, 3, "#ffd56b");
     return;
   }

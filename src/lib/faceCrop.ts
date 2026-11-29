@@ -6,6 +6,13 @@
  * bit above the middle.
  */
 
+/**
+ * Face sizes. The hero head is 14 world pixels, but the hero layer is drawn at
+ * 4x, so a 56px face keeps real detail. `levels` is the colour steps per channel
+ * (lower = more posterized and "pixel"; 256 = untouched).
+ */
+export const FACE_PX = { hero: 56, thumb: 96, levels: 24 } as const;
+
 export interface Box {
   x: number;
   y: number;
@@ -91,20 +98,21 @@ export function cropToCanvas(img: CanvasImageSource, box: Box, n: number): HTMLC
   return c;
 }
 
-/** The tiny posterized round pixel face for the hero (14x14) or the booth screen (28x28). */
+/** A round, lightly posterized face of n x n pixels (levels >= 256 leaves colours untouched). */
 export function pixelFace(src: HTMLCanvasElement, n: number, levels: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = n;
   c.height = n;
   const g = c.getContext("2d")!;
   g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
   g.drawImage(src, 0, 0, n, n);
   const d = g.getImageData(0, 0, n, n);
   const a = d.data;
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
       const i = (y * n + x) * 4;
-      for (let k = 0; k < 3; k++) a[i + k] = quantize(a[i + k]!, levels);
+      if (levels < 256) for (let k = 0; k < 3; k++) a[i + k] = quantize(a[i + k]!, levels);
       a[i + 3] = inCircle(x, y, n) ? 255 : 0;
     }
   g.putImageData(d, 0, 0);

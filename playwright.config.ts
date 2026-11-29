@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 3100;
+// Next.js allows one dev server per folder, so tests reuse the one from `npm run dev` if it is up.
+// Every Gemini route is mocked in the tests, so a key in .env is never used.
+const PORT = Number(process.env.PW_PORT ?? 3000);
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -15,7 +17,5 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: true,
     timeout: 120_000,
-    // Make sure tests never use a real key.
-    env: { GEMINI_API_KEY: "" },
   },
 });

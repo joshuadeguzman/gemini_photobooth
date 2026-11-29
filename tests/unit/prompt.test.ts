@@ -53,3 +53,20 @@ describe("buildPrompt", () => {
     expect(buildPrompt({ scene: SCENES[0]!, style: "pixel", out: "photo" }).text.startsWith(PROMPT_PARTS.photoOpening)).toBe(true);
   });
 });
+
+import { IMAGE_PRICES, estimateVideoUsd, videoUsdPerSecond } from "@/config/models";
+
+describe("cost config", () => {
+  it("uses just-enough quality: 1K photos and 720p video", () => {
+    expect(IMAGE_MODEL.imageSize).toBe("1K");
+    expect(VIDEO_MODEL.resolution).toBe("720p");
+    expect(IMAGE_MODEL.usdPerImage).toBe(IMAGE_PRICES["1K"]);
+  });
+  it("video price follows the token table", () => {
+    expect(videoUsdPerSecond("360p")).toBeCloseTo(0.0232, 4);
+    expect(videoUsdPerSecond("720p")).toBeCloseTo(0.0695, 4);
+    expect(videoUsdPerSecond("1080p")).toBeCloseTo(0.1043, 4);
+    expect(estimateVideoUsd(4)).toBe(0.28);
+    expect(estimateVideoUsd(8)).toBe(0.56);
+  });
+});

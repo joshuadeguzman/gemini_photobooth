@@ -39,7 +39,7 @@ Sources: [Omni](https://aistudio.google.com/docs/omni.md), [Omni Flash model pag
 | Resolution | 360p, 720p (the default), 1080p (upscaled), 4k (upscaled). We use 720p |
 | Audio | Native audio is always included |
 | Reference images | Up to 6, at most 3 per character and 2 characters. Pass them as `{type:"image"}` items in `input` |
-| Price | About **$0.07 per second at 720p** (5,792 tokens/s at $12 per 1M output video tokens). About $0.023/s at 360p. No free tier |
+| Price | $12 per 1M output video tokens. 360p: 1,931 tokens/s ($0.023/s). **720p: 5,792 tokens/s ($0.070/s), which we use.** 1080p (upscaled): 8,688 tokens/s ($0.104/s). No free tier |
 | Example | A 4 s clip at 720p costs about $0.28. An 8 s clip costs about $0.56 |
 
 How we call it (from omni.md):

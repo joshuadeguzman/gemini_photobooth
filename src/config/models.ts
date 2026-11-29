@@ -4,18 +4,39 @@
  *
  * Change a model:   edit `id`.
  * Change limits:    edit `durations` / `defaultSeconds` (video) or `maxUploadBytes`.
- * Change prices:    edit `usdPerImage` / `usdPerSecond`. They only drive the cost estimate shown to users.
+ * Change quality:   edit `IMAGE_MODEL.imageSize` or `VIDEO_MODEL.resolution`. The price follows automatically.
+ * Change prices:    edit `IMAGE_PRICES` / `VIDEO_TOKENS_PER_SECOND` / `VIDEO_USD_PER_M_TOKENS`.
+ *                   They only drive the cost estimate shown to users.
  */
+
+/** Nano Banana 2.1, Standard tier, USD per output image by size (checked 2026-11-29). */
+export const IMAGE_PRICES = { "1K": 0.0336, "2K": 0.0504, "4K": 0.113 } as const;
+
+/**
+ * Omni Flash video is billed as output tokens. Tokens per second of video by
+ * resolution, and USD per 1M output video tokens (checked 2026-11-29).
+ * 1080p and 4k are upscaled from the same generation, so they cost more but add
+ * no real detail for a phone-sized booth clip.
+ */
+export const VIDEO_TOKENS_PER_SECOND = { "360p": 1931, "720p": 5792, "1080p": 8688 } as const;
+export const VIDEO_USD_PER_M_TOKENS = 12;
+export type VideoResolution = keyof typeof VIDEO_TOKENS_PER_SECOND;
+
+export function videoUsdPerSecond(res: VideoResolution): number {
+  return (VIDEO_TOKENS_PER_SECOND[res] * VIDEO_USD_PER_M_TOKENS) / 1_000_000;
+}
 
 export const IMAGE_MODEL = {
   /** Nano Banana 2.1. Edits from a reference photo. */
   id: "gemini-nano-banana-2.1",
   label: "Nano Banana 2.1",
   aspectRatio: "3:4",
-  /** Uppercase K is required by the API. */
-  imageSize: "1K",
-  /** Standard tier price per 1K output image (thinking tokens are extra and small). */
-  usdPerImage: 0.0336,
+  /** "1K" is plenty for a phone screen and a print. Uppercase K is required by the API. */
+  imageSize: "1K" as keyof typeof IMAGE_PRICES,
+  /** Thinking tokens are billed on top and are small. */
+  get usdPerImage(): number {
+    return IMAGE_PRICES[this.imageSize];
+  },
   docs: "https://aistudio.google.com/docs/image-generation",
 } as const;
 
@@ -24,12 +45,15 @@ export const VIDEO_MODEL = {
   id: "gemini-omni-1.2-flash",
   label: "Gemini Omni Flash",
   aspectRatio: "9:16",
-  resolution: "720p",
+  /** "720p" is the sweet spot: sharp on a phone, 1/3 cheaper than upscaled 1080p. */
+  resolution: "720p" as VideoResolution,
   /** Lengths offered in the UI. The model accepts 3 to 15 s; we keep clips short and cheap. */
   durations: [4, 6, 8] as const,
   defaultSeconds: 4,
-  /** About $0.07 per second at 720p (5,792 tokens/s at $12 per 1M video output tokens). */
-  usdPerSecond: 0.07,
+  /** About $0.0695 per second at 720p (5,792 tokens/s at $12 per 1M video output tokens). */
+  get usdPerSecond(): number {
+    return videoUsdPerSecond(this.resolution);
+  },
   /** Native audio is always on for Omni. */
   audio: true,
   docs: "https://aistudio.google.com/docs/omni.md",

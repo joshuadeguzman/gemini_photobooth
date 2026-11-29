@@ -39,12 +39,40 @@ There are two ways to add a key:
 
 ## What it costs
 
-These prices were checked on 2026-11-29 and come from [docs/models.md](docs/models.md). They are set in [`src/config/models.ts`](src/config/models.ts).
+The booth uses **just-enough quality**: 1K photos and 720p video. A booth result is watched on a phone or a small print, so higher settings cost more without looking better there.
 
-| | Model | Price |
-|---|---|---|
-| Photo (3:4, 1K) | `gemini-nano-banana-2.1` | about **$0.034** per image |
-| Video (9:16, 720p, with audio) | `gemini-omni-1.2-flash` | about **$0.07 per second**. That is **$0.28** for 4 s and $0.56 for 8 s |
+These prices were checked on 2026-11-29 against the [Gemini API pricing page](https://aistudio.google.com/docs/pricing). Sources and notes are in [docs/models.md](docs/models.md).
+
+**What the booth uses:**
+
+| | Model | Setting | Price |
+|---|---|---|---|
+| Photo | `gemini-nano-banana-2.1` | 3:4, **1K** | about **$0.034** per image |
+| Video | `gemini-omni-1.2-flash` | 9:16, **720p**, with audio | about **$0.07 per second**. That is **$0.28** for 4 s, $0.42 for 6 s and $0.56 for 8 s |
+
+**Video price by resolution.** Omni bills video as output tokens at $12 per 1M tokens:
+
+| Resolution | Tokens per second | Per second | 4 s clip | 8 s clip |
+|---|---|---|---|---|
+| 360p | 1,931 | $0.023 | $0.09 | $0.19 |
+| **720p (used)** | 5,792 | **$0.070** | **$0.28** | **$0.56** |
+| 1080p (upscaled) | 8,688 | $0.104 | $0.42 | $0.83 |
+| 4k (upscaled) | not checked | more | more | more |
+
+- 1080p and 4k are upscaled from the same generation. They cost more but add no real detail on a phone screen.
+- 360p saves money but looks soft on a modern phone.
+
+**Photo price by size** (`gemini-nano-banana-2.1`):
+
+| Size | Price |
+|---|---|
+| **1K (used)** | **$0.034** |
+| 2K | $0.050 |
+| 4K | $0.113 |
+
+**Example budget for an event.** 100 guests who each make one photo and one 4 s video cost about 100 × ($0.034 + $0.28), or roughly **$31**.
+
+To change quality, edit `IMAGE_MODEL.imageSize` or `VIDEO_MODEL.resolution` in [`src/config/models.ts`](src/config/models.ts). The cost estimates in the app update automatically, and a unit test checks the current settings.
 
 - The app shows the estimated cost before every video and asks you to confirm.
 - Each browser can make only one video at a time.
