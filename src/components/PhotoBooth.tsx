@@ -436,9 +436,9 @@ export function PhotoBooth() {
           </div>
         </div>
 
-        <main className="main">
+        <main className={`main ${step === "start" ? "start-grid" : ""}`}>
+        {step === "start" && <QrCard />}
         <section className="stage" data-layout={layout}>
-          {step === "start" && <QrCard />}
           <div className="boothcol">
             <Booth3D onTick={onTick} showRef={showRef} />
             {showing && <ShowCaption phase={phase} live={live} gemini={mode === "gemini" && !!face?.jpeg} out={out} />}
