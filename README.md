@@ -17,6 +17,19 @@ The Pixel style is modelled on "Made in ..." national-day films. Those show deta
 
 **The flow, one screen at a time:** Start → Your face (upload or webcam, cropped to the face, shown on the booth screen) → Where in Cebu (6 animated cards) → Video length and style (Pixel, Real, Comic). Photos are switched off for now; see `OUTPUTS` → 3-2-1 countdown, flash, developing → the print slides out with Save, Try another place, New face, and the exact prompt that was sent.
 
+## Sound
+
+The booth makes chiptune sounds, synthesized live with Web Audio in `src/lib/client/sfx.ts`. There are no audio files. The sounds are:
+
+- button blips, a two-note chirp when you pick a place, and a ding when your face is added
+- a whoosh when the booth slides
+- countdown beeps, a shutter and a flash pop
+- a humming motor with bleeps while it develops
+- printer chatter while the strip comes out
+- a fanfare on the result
+
+**♪ On / ♪ Off** in the header mutes it, and each browser remembers the choice.
+
 ## The gallery
 
 Open **`/gallery`** to see every film in a gallery grid: "Made in DevFest Cebu." Films play silently while they are on screen. Tap one to watch it with sound, and use the arrow keys to step through.

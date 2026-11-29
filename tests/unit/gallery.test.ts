@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSafeName, newFileName, parseName } from "@/lib/server/gallery";
+import { isSafeName, newFileName, parseName, stampOf } from "@/lib/server/gallery";
 
 describe("gallery file names", () => {
   it("parses place and style, with or without a suffix", () => {
@@ -17,5 +17,13 @@ describe("gallery file names", () => {
     expect(n).toBe("pixel-booth-sinulog-comic-20261129-090507.mp4");
     expect(isSafeName(n)).toBe(true);
     expect(parseName(n)).toEqual({ sceneId: "sinulog", style: "comic" });
+  });
+});
+
+describe("gallery order", () => {
+  it("takes the time from the file name, not the file system", () => {
+    expect(stampOf("pixel-booth-kawasan-pixel-20261129-1144.mp4")).toBe(new Date(2026, 10, 29, 11, 44).getTime());
+    expect(stampOf("pixel-booth-sinulog-comic-20261129-090507.mp4")).toBe(new Date(2026, 10, 29, 9, 5, 7).getTime());
+    expect(stampOf("pixel-booth-kawasan-pixel.mp4")).toBeNull();
   });
 });

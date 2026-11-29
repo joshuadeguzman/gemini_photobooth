@@ -173,7 +173,10 @@ export function Booth3D({ onTick, showRef }: BoothProps) {
 
     const size = () => {
       const w = box.clientWidth, h = box.clientHeight;
-      const pix = w < 600 ? 2 : 3;
+      // Render at 1/2 or 1/3 resolution for the chunky pixel look, but never so low
+      // that the 90px-wide screen gets fewer than ~90 rendered pixels (text would break).
+      // The screen is about a quarter of the view's width.
+      const pix = Math.max(1, Math.min(3, Math.floor(w / 420)));
       renderer.setSize(Math.max(1, Math.round(w / pix)), Math.max(1, Math.round(h / pix)), false);
       cam.aspect = w / Math.max(1, h);
       cam.updateProjectionMatrix();

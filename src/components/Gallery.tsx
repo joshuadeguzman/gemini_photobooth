@@ -17,9 +17,6 @@ export interface Film {
   addedAt: number;
 }
 
-const fmtDate = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-
 function useReducedMotion(): boolean {
   const [r, setR] = useState(false);
   useEffect(() => {
@@ -135,7 +132,7 @@ export function Gallery({ films }: { films: Film[] }) {
               <b>{cur.place}</b>
               <small>
                 {cur.move}
-                {cur.style && <> · {cur.style}</>} · {fmtDate(cur.addedAt)}
+                {cur.style && <> · {cur.style}</>}
               </small>
             </div>
           </div>

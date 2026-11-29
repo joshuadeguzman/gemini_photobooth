@@ -13,6 +13,7 @@ import { IMAGE_MODEL, LIMITS, OUTPUTS, VIDEO_MODEL, estimateVideoUsd, formatUsd 
 import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { GenError, activeVideo, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
+import { isMuted, setMuted, sfx, startDeveloping } from "@/lib/client/sfx";
 import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
 import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
@@ -90,6 +91,23 @@ export function PhotoBooth() {
   const [busySaving, setBusySaving] = useState(false);
   const [shared, setShared] = useState<"no" | "asking" | "saving" | "done">("no");
 
+  const [muted, setMutedState] = useState(false);
+  useEffect(() => setMutedState(isMuted()), []);
+
+  // Button sounds, from one place: places/styles chirp, Back goes down, everything else blips.
+  // The Snap/Roll button stays quiet because the countdown makes its own sounds.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, a.btn");
+      if (!el || (el as HTMLButtonElement).disabled || el.dataset.sfx === "none") return;
+      if (el.closest(".scene, .seg")) sfx.select();
+      else if (/^(back|cancel|not now|close)$/i.test(el.textContent?.trim() ?? "")) sfx.back();
+      else sfx.blip();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, []);
+
   const hasKey = serverKey || localKey.length > 0;
   const scene = sceneById(sceneId) ?? SCENES[0]!;
 
@@ -107,6 +125,11 @@ export function PhotoBooth() {
   showRef.current.zoom = showing;
   /** Layout: start = booth centred, side = booth left + panel right, show = booth big in the middle. */
   const layout = showing ? "show" : step === "start" ? "start" : "side";
+  const lastLayout = useRef(layout);
+  useEffect(() => {
+    if (lastLayout.current !== layout) sfx.whoosh();
+    lastLayout.current = layout;
+  }, [layout]);
 
   const thumbs = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const printCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -142,6 +165,7 @@ export function PhotoBooth() {
       jpeg: wide.toDataURL("image/jpeg", 0.9),
     });
     setFaceLabel({ t: "That's you!", s: "Tap to change it." });
+    sfx.ding();
   }, []);
 
   const loadFile = useCallback(
@@ -160,6 +184,7 @@ export function PhotoBooth() {
   const useSample = () => {
     setFace({ small: sampleFace(FACE_PX.hero), big: sampleFace(FACE_PX.hero), thumb: sampleFace(FACE_PX.hero), jpeg: null });
     setFaceLabel({ t: "Sample face", s: "Tap to change it." });
+    sfx.ding();
     setMode("free");
   };
 
@@ -223,9 +248,11 @@ export function PhotoBooth() {
     // 2. Countdown with the marquee bulbs racing.
     for (const n of [3, 2, 1]) {
       live.current.count = n;
+      sfx.count(n);
       await sleep(700);
     }
     // 3. Flash.
+    sfx.shutter();
     flashRef.current?.classList.add("on");
     await sleep(70);
     flashRef.current?.classList.remove("on");
@@ -237,6 +264,7 @@ export function PhotoBooth() {
     const gem = mode === "gemini" && !!face.jpeg;
     live.current.genLabel = gem ? (out === "photo" ? "DEVELOPING" : "FILMING") : "DEVELOPING";
     setPhase(gem ? "gen" : "dev");
+    const stopHum = startDeveloping();
 
     if (gem && face.jpeg) {
       try {
@@ -279,11 +307,13 @@ export function PhotoBooth() {
       }
     }
     live.current.progress = 1;
+    stopHum();
 
     // 5. Printing: the strip slides out of the booth's slot.
     showRef.current.paper = await paperFor(res, face.small);
     live.current.result = res;
     setPhase("print");
+    sfx.print(SHOW.printMs / 1000);
     const p0 = performance.now();
     while (performance.now() - p0 < SHOW.printMs) {
       showRef.current.print = (performance.now() - p0) / SHOW.printMs;
@@ -298,6 +328,8 @@ export function PhotoBooth() {
     setResult(res);
     setShared("no");
     setPhase("result");
+    if (res.fallback) sfx.sad();
+    else sfx.tada();
     go("result");
     requestAnimationFrame(() => requestAnimationFrame(() => setPrintOut(true)));
   };
@@ -375,7 +407,7 @@ export function PhotoBooth() {
           <button className="brand" type="button" onClick={() => go("start")}>
             PIXEL BOOTH <span>CEBU</span>
           </button>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {step !== "start" && (
               <ol className="track" aria-label="Steps">
                 {(["You", "Place", "Style", "Print"] as const).map((label, i) => (
@@ -386,6 +418,16 @@ export function PhotoBooth() {
                 ))}
               </ol>
             )}
+            <button
+              className="btn small ghost"
+              type="button"
+              data-sfx="none"
+              aria-pressed={!muted}
+              aria-label={muted ? "Turn sound on" : "Turn sound off"}
+              onClick={() => { setMuted(!muted); setMutedState(!muted); if (muted) sfx.blip(); }}
+            >
+              {muted ? "♪ Off" : "♪ On"}
+            </button>
             <a className="btn small ghost" href="/gallery">Films</a>
             <button className="btn small" type="button" onClick={() => setSettingsOpen(true)} aria-label="Settings and Gemini key">
               {hasKey ? "Key ✓" : "Key"}
@@ -522,7 +564,7 @@ export function PhotoBooth() {
   
               <div className="actions">
                 <button className="btn ghost" type="button" onClick={() => go("scene")}>Back</button>
-                <button className="btn primary big" type="button" disabled={!canSnap} onClick={() => void snap()}>
+                <button className="btn primary big" type="button" data-sfx="none" disabled={!canSnap} onClick={() => void snap()}>
                   {out === "photo" ? "Snap it!" : "Roll it!"}
                 </button>
               </div>

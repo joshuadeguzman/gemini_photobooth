@@ -38,7 +38,20 @@ export function parseName(file: string): { sceneId: string; style: StyleId } | n
   return { sceneId: m[1]!, style: m[2] as StyleId };
 }
 
-function toItem(file: string, url: string, addedAt: number): GalleryItem {
+/**
+ * When a film was made, for sorting. The name's own stamp (pixel-booth-...-YYYYMMDD-HHMM[SS].mp4)
+ * wins, because file times change when the repo is checked out on a deployment.
+ */
+export function stampOf(file: string): number | null {
+  const m = /-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})?\.mp4$/.exec(file);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, se] = m;
+  const t = new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(se ?? 0)).getTime();
+  return Number.isFinite(t) ? t : null;
+}
+
+function toItem(file: string, url: string, fileTime: number): GalleryItem {
+  const addedAt = stampOf(file) ?? fileTime;
   const meta = parseName(file);
   const scene = meta ? sceneById(meta.sceneId) : undefined;
   return {
