@@ -1,0 +1,139 @@
+/**
+ * Browser side of the Gemini calls. The user's key (if any) is kept in localStorage
+ * and sent only to our own /api routes in the x-gemini-key header.
+ */
+import { LIMITS } from "@/config/models";
+import type { StyleId } from "@/config/prompts";
+
+const KEY_STORE = "pbc.geminiKey";
+const CLIENT_STORE = "pbc.clientId";
+const ACTIVE_VIDEO = "pbc.activeVideo";
+
+function safeGet(k: string): string | null {
+  try { return localStorage.getItem(k); } catch { return null; }
+}
+function safeSet(k: string, v: string | null): void {
+  try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* storage blocked */ }
+}
+
+export const keyStore = {
+  get: (): string => safeGet(KEY_STORE) ?? "",
+  set: (k: string) => safeSet(KEY_STORE, k.trim() || null),
+  clear: () => safeSet(KEY_STORE, null),
+};
+
+export function clientId(): string {
+  let id = safeGet(CLIENT_STORE);
+  if (!id) {
+    id = crypto.randomUUID();
+    safeSet(CLIENT_STORE, id);
+  }
+  return id;
+}
+
+/** The video job this browser is waiting on, so a reload does not start a second one. */
+export const activeVideo = {
+  get(): { id: string; at: number } | null {
+    try {
+      const v = JSON.parse(safeGet(ACTIVE_VIDEO) ?? "null") as { id: string; at: number } | null;
+      if (v && Date.now() - v.at < LIMITS.poll.timeoutMs) return v;
+    } catch { /* ignore */ }
+    return null;
+  },
+  set: (id: string) => safeSet(ACTIVE_VIDEO, JSON.stringify({ id, at: Date.now() })),
+  clear: () => safeSet(ACTIVE_VIDEO, null),
+};
+
+function headers(): HeadersInit {
+  const h: Record<string, string> = { "content-type": "application/json", "x-booth-client": clientId() };
+  const k = keyStore.get();
+  if (k) h["x-gemini-key"] = k;
+  return h;
+}
+
+export interface ServerConfig {
+  serverKey: boolean;
+}
+
+export async function fetchConfig(): Promise<ServerConfig> {
+  try {
+    const r = await fetch("/api/config", { cache: "no-store" });
+    if (!r.ok) return { serverKey: false };
+    return (await r.json()) as ServerConfig;
+  } catch {
+    return { serverKey: false };
+  }
+}
+
+export class GenError extends Error {
+  constructor(public kind: string, message: string) {
+    super(message);
+  }
+}
+
+async function fail(r: Response): Promise<never> {
+  let body: { error?: string; message?: string } = {};
+  try { body = await r.json(); } catch { /* not json */ }
+  throw new GenError(body.error ?? "server", body.message ?? "Something went wrong.");
+}
+
+export interface GenRequest {
+  face: string; // data URL (JPEG)
+  sceneId: string;
+  style: StyleId;
+}
+
+export async function generatePhoto(req: GenRequest): Promise<{ image: string; prompt: string }> {
+  const r = await fetch("/api/image", { method: "POST", headers: headers(), body: JSON.stringify({ ...req, consent: true }) });
+  if (!r.ok) return fail(r);
+  return r.json();
+}
+
+export async function startVideo(req: GenRequest & { seconds: number }): Promise<{ id: string; resumed: boolean }> {
+  const r = await fetch("/api/video", {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ ...req, consent: true, costConfirmed: true }),
+  });
+  if (r.status === 409) {
+    const b = (await r.json()) as { id: string };
+    return { id: b.id, resumed: true };
+  }
+  if (!r.ok) return fail(r);
+  const b = (await r.json()) as { id: string };
+  return { id: b.id, resumed: false };
+}
+
+/**
+ * Poll a video job with exponential backoff until it is done, then download it.
+ * One pass, no automatic retries: a failure ends the wait.
+ */
+export async function waitForVideo(
+  id: string,
+  onProgress: (elapsedMs: number) => void,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const { firstMs, factor, maxMs, timeoutMs } = LIMITS.poll;
+  const t0 = Date.now();
+  let wait: number = firstMs;
+  const tick = setInterval(() => onProgress(Date.now() - t0), 250);
+  try {
+    for (;;) {
+      await new Promise((res) => setTimeout(res, wait));
+      if (signal?.aborted) throw new GenError("cancelled", "Cancelled.");
+      if (Date.now() - t0 > timeoutMs) throw new GenError("timeout", "Gemini took too long. Here is your free pixel preview instead.");
+      const r = await fetch(`/api/video/status?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (r.status === 404) throw new GenError("server", "That video job was lost (the server may have restarted).");
+      const s = (await r.json()) as { status: string; error?: string; message?: string };
+      if (s.status === "failed") throw new GenError(s.error ?? "server", s.message ?? "The video failed.");
+      if (s.status === "done") {
+        const f = await fetch(`/api/video/file?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+        if (!f.ok) throw new GenError("server", "Could not download the video.");
+        return await f.blob();
+      }
+      wait = Math.min(maxMs, Math.round(wait * factor));
+    }
+  } finally {
+    clearInterval(tick);
+  }
+}

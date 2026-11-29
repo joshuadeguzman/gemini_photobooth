@@ -1,0 +1,75 @@
+import "server-only";
+import { GoogleGenAI } from "@google/genai";
+
+/**
+ * Key rules:
+ *  - If GEMINI_API_KEY is set on the server (stage demo), it is used and any
+ *    browser key is ignored.
+ *  - Otherwise the browser may send its own key in the `x-gemini-key` header.
+ *    It is used for this one call only: never logged, stored or returned.
+ */
+export const KEY_HEADER = "x-gemini-key";
+/** Random id kept in each browser so the server can allow one video at a time per browser. */
+export const CLIENT_HEADER = "x-booth-client";
+
+export function serverKeyConfigured(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY?.trim());
+}
+
+export function resolveKey(req: Request): string | null {
+  const env = process.env.GEMINI_API_KEY?.trim();
+  if (env) return env;
+  const k = req.headers.get(KEY_HEADER)?.trim();
+  if (!k || k.length < 20 || k.length > 200 || /\s/.test(k)) return null;
+  return k;
+}
+
+export function client(key: string): GoogleGenAI {
+  return new GoogleGenAI({ apiKey: key });
+}
+
+export type ErrorKind = "nokey" | "badkey" | "billing" | "quota" | "blocked" | "bad_request" | "timeout" | "server";
+
+export const FRIENDLY: Record<ErrorKind, string> = {
+  nokey: "Add a Gemini API key in Settings to make the real thing. Until then, here is your free pixel preview.",
+  badkey: "That Gemini key was not accepted. Check it in Settings.",
+  billing: "Image and video generation need a Gemini key on a project with billing turned on.",
+  quota: "Gemini is busy or this key hit its limit. Try again in a minute.",
+  blocked: "Gemini would not make this one. It can refuse some photos, for example of well-known people or children. Here is your free pixel preview instead.",
+  bad_request: "Something in that request was not right.",
+  timeout: "Gemini took too long. Here is your free pixel preview instead.",
+  server: "Something went wrong on our side. Here is your free pixel preview instead.",
+};
+
+export const STATUS: Record<ErrorKind, number> = {
+  nokey: 401, badkey: 401, billing: 402, quota: 429, blocked: 422, bad_request: 400, timeout: 504, server: 502,
+};
+
+/** Map any SDK or HTTP error to one of our kinds. Never echoes the raw message (it could contain request data). */
+export function classifyError(e: unknown): ErrorKind {
+  const err = e as { status?: number; message?: string; name?: string } | null;
+  const status = typeof err?.status === "number" ? err.status : 0;
+  const msg = String(err?.message ?? "").toLowerCase();
+  if (err?.name === "AbortError" || msg.includes("timed out") || msg.includes("timeout")) return "timeout";
+  if (msg.includes("api key not valid") || msg.includes("api_key_invalid") || status === 401) return "badkey";
+  if (msg.includes("billing") || msg.includes("free tier") || msg.includes("limit: 0")) return "billing";
+  if (status === 429 || msg.includes("resource_exhausted") || msg.includes("quota")) return "quota";
+  if (msg.includes("safety") || msg.includes("blocked") || msg.includes("prohibited") || msg.includes("policy")) return "blocked";
+  if (status === 403 || msg.includes("permission")) return "billing";
+  if (status === 400) return "bad_request";
+  return "server";
+}
+
+export function errorResponse(kind: ErrorKind): Response {
+  return Response.json({ error: kind, message: FRIENDLY[kind] }, { status: STATUS[kind], headers: { "cache-control": "no-store" } });
+}
+
+/** Parse `data:image/jpeg;base64,...` and check its size. */
+export function parseImageDataUrl(s: unknown, maxBytes: number): { mimeType: string; data: string } | null {
+  if (typeof s !== "string") return null;
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(s);
+  if (!m) return null;
+  const data = m[2]!;
+  if ((data.length * 3) / 4 > maxBytes) return null;
+  return { mimeType: m[1]!, data };
+}
