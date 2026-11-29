@@ -240,3 +240,19 @@ button, input, select { font: inherit; color: inherit; }
   .unlock .brand { display: block; margin: 0 0 18px; cursor: default; }
   .unlock-input { width: 100%; border: 3px solid var(--color-ink); box-shadow: 4px 4px 0 var(--color-ink); background: #fff; padding: 12px 14px; font-size: 20px; text-align: center; letter-spacing: .2em; }
 }
+
+/* ---------- "Scan me" QR sticker on the start screen ---------- */
+@layer components {
+  .stage { position: relative; }
+  .qrcard { position: absolute; left: 0; top: 50%; z-index: 2; width: 216px; padding: 12px 12px 14px; background: #fffdf8;
+    border: 3px solid var(--color-ink); box-shadow: 6px 6px 0 var(--color-ink); text-align: center;
+    transform: translateY(-50%) rotate(-4deg); animation: qr-bob 3.2s ease-in-out infinite, rise .5s ease-out both; }
+  .qrcard::before { content: ""; position: absolute; top: -12px; left: 50%; width: 64px; height: 20px; transform: translateX(-50%) rotate(3deg);
+    background: rgba(255, 207, 74, .85); border: 2px solid rgba(35,33,43,.15); }
+  .qrcard canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+  .qr-top { font-family: var(--font-pixel); font-weight: 700; font-size: 22px; letter-spacing: .04em; color: var(--color-pink); margin: 4px 0 8px; }
+  .qr-cap { font-family: var(--font-pixel); font-size: 14px; line-height: 1.25; margin: 8px 0 0; }
+}
+@keyframes qr-bob { 0%, 100% { transform: translateY(-50%) rotate(-4deg); } 50% { transform: translateY(calc(-50% - 8px)) rotate(-2.5deg); } }
+@media (max-width: 1000px) { .qrcard { display: none; } }
+@media (prefers-reduced-motion: reduce) { .qrcard { animation: none; } }

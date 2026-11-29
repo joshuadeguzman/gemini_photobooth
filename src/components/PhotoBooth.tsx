@@ -21,6 +21,7 @@ import { composeScene } from "@/lib/render25d";
 import { SCENES, sceneById } from "@/scenes";
 import type { SceneDef } from "@/scenes/types";
 import { Booth3D, type BoothShow } from "./Booth3D";
+import { QrCard } from "./QrCard";
 import { SettingsSheet } from "./SettingsSheet";
 import { Webcam } from "./Webcam";
 
@@ -437,6 +438,7 @@ export function PhotoBooth() {
 
         <main className="main">
         <section className="stage" data-layout={layout}>
+          {step === "start" && <QrCard />}
           <div className="boothcol">
             <Booth3D onTick={onTick} showRef={showRef} />
             {showing && <ShowCaption phase={phase} live={live} gemini={mode === "gemini" && !!face?.jpeg} out={out} />}

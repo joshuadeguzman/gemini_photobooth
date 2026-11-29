@@ -17,6 +17,8 @@ Built for DevFest Cebu with Next.js, three.js and the Gemini API: Gemini Omni fo
 3. **Your film.** Pick a length (4, 6 or 8 s) and a style (Pixel, Real or Comic).
 4. **The show.** The booth steps forward, counts down, flashes and develops with flickering lights and chiptune sounds. Then it prints your film on a card that reads **"Made in DevFest Cebu."**
 
+On a big screen, the start screen shows a **"SCAN ME!" pixel QR code**, so people in line can open the booth on their own phones. It points to the site's own address. Set `NEXT_PUBLIC_SHARE_URL` to point it somewhere else, for example your deployment while the booth runs on a laptop.
+
 With your own Gemini key, **Gemini Omni** (`gemini-omni-1.2-flash`) makes a real 9:16 video with sound from your face and a hand-written prompt for each place. Without a key, you still get a free **3D pixel preview**: the place as a small three.js diorama, with a floor that recedes into the distance and a camera that follows you, pushes in and orbits.
 
 | Pick your face | Pick a place |
