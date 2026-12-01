@@ -276,11 +276,15 @@ export function PhotoBooth() {
 
   /* ---------- snap ---------- */
   const busy = phase === "count" || phase === "dev" || phase === "gen";
-  const geminiReady = hasKey && !!face?.jpeg;
+  // A video this browser already started (say its download failed) can always be
+  // picked up again, even with no key or free film left: it is already paid for.
+  const [pendingVideo, setPendingVideo] = useState(false);
+  useEffect(() => setPendingVideo(!!activeVideo.get()), [step, phase]);
+  const geminiReady = (hasKey || pendingVideo) && !!face?.jpeg;
   const canSnap = !busy && geminiReady && consent;
   /** Roll it: without a key (or a free film left) it asks for a key instead. */
   const roll = () => {
-    if (!hasKey) openKey(free?.on && free.usedHere ? "used" : "gone");
+    if (!hasKey && !pendingVideo) openKey(free?.on && free.usedHere ? "used" : "gone");
     else void snap();
   };
 
@@ -668,7 +672,7 @@ export function PhotoBooth() {
   
               <div className="actions">
                 <button className="btn ghost" type="button" onClick={() => go("scene")}>Back</button>
-                <button className="btn primary big" type="button" data-sfx="none" disabled={busy || !face?.jpeg || (hasKey && !consent)} onClick={roll}>
+                <button className="btn primary big" type="button" data-sfx="none" disabled={busy || !face?.jpeg || ((hasKey || pendingVideo) && !consent)} onClick={roll}>
                   {out === "photo" ? "Snap it!" : "Roll it!"}
                 </button>
               </div>
