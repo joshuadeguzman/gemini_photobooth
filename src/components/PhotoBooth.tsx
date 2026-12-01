@@ -359,7 +359,8 @@ export function PhotoBooth() {
             activeVideo.clear();
           } catch (e) {
             // Forget the job only once it has really ended; on a timeout it may still finish.
-            if (e instanceof GenError && e.kind !== "timeout") activeVideo.clear();
+            // A failed download keeps it too: the film is made, Roll it! picks it up again.
+            if (e instanceof GenError && e.kind !== "timeout" && e.kind !== "download") activeVideo.clear();
             res = { ...made };
             throw e;
           }

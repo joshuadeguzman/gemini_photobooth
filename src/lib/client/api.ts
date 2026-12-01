@@ -139,15 +139,34 @@ export async function startVideo(req: GenRequest & { seconds: number }): Promise
  * Download a file that the server may send in Range pieces (private Blob films are
  * served at most 4 MB per response). Works with plain 200 responses too.
  */
+/**
+ * One Range piece, retried up to 4 times: event Wi-Fi drops connections, and a
+ * finished film should not be lost to one blip.
+ */
+async function fetchPiece(url: string, start: number): Promise<{ r: Response; piece: Blob }> {
+  let last: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await new Promise((res) => setTimeout(res, 800 * attempt));
+    try {
+      const r = await fetch(url, { cache: "no-store", headers: { range: `bytes=${start}-` } });
+      if (r.status === 404) throw new GenError("lost", "That video is no longer available.");
+      if (!r.ok) throw new Error(`status ${r.status}`);
+      return { r, piece: await r.blob() };
+    } catch (e) {
+      if (e instanceof GenError) throw e;
+      last = e;
+    }
+  }
+  throw new GenError("download", `Your film is made, but it didn't download (${String((last as Error)?.message ?? last)}). Tap Roll it! again to pick it up.`);
+}
+
 export async function fetchInPieces(url: string): Promise<Blob> {
   const parts: Blob[] = [];
   let start = 0;
   let type = "video/mp4";
   for (let guard = 0; guard < 64; guard++) {
-    const r = await fetch(url, { cache: "no-store", headers: { range: `bytes=${start}-` } });
-    if (!r.ok) throw new GenError("server", "Could not download the video.");
+    const { r, piece } = await fetchPiece(url, start);
     type = r.headers.get("content-type") ?? type;
-    const piece = await r.blob();
     parts.push(piece);
     const cr = r.headers.get("content-range"); // bytes a-b/total
     const m = cr ? /bytes (\d+)-(\d+)\/(\d+)/.exec(cr) : null;
