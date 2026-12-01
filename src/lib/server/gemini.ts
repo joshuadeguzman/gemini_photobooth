@@ -23,9 +23,12 @@ export function userKey(req: Request): string | null {
   return k;
 }
 
-/** The booth's own key. Only spent on free films (see freeFilms.ts), never on anything else. */
+/**
+ * The booth's own key. Only spent on free films (see freeFilms.ts), never on anything else.
+ * BOOTH_GEMINI_API_KEY wins over GEMINI_API_KEY, so a key can be swapped by adding a new variable.
+ */
 export function boothKey(): string | null {
-  return process.env.GEMINI_API_KEY?.trim() || null;
+  return process.env.BOOTH_GEMINI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim() || null;
 }
 
 /** For photos: only the visitor's own key. The booth key is reserved for the capped free films. */
