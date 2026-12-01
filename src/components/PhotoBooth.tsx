@@ -14,7 +14,7 @@ import { STYLES, STYLE_IDS, type StyleId } from "@/config/prompts";
 import { BRAND } from "@/config/brand";
 import { GenError, activeVideo, clientId, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo, type FreeInfo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
-import { sfx, startDeveloping } from "@/lib/client/sfx";
+import { sfx, startDeveloping, setMuted } from "@/lib/client/sfx";
 import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace } from "@/lib/faceCrop";
 import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
@@ -95,9 +95,10 @@ export function PhotoBooth() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem("photobooth_sfx_muted");
-      if (saved === "true") {
+      const isMuted = saved === "true";
+      if (isMuted) {
         setSfxMuted(true);
-        sfx.mute(true);
+        setMuted(true);
       }
     } catch {
       // ignore storage errors
@@ -107,7 +108,7 @@ export function PhotoBooth() {
   const toggleSfx = () => {
     setSfxMuted((prev) => {
       const next = !prev;
-      sfx.mute(next);
+      setMuted(next);
       try {
         localStorage.setItem("photobooth_sfx_muted", String(next));
       } catch {
