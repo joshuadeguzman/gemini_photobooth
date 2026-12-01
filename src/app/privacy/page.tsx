@@ -14,7 +14,7 @@ export default function PrivacyPage() {
 
       <h2>Your photo</h2>
       <ul>
-        <li>The <b>free pixel preview</b> is drawn in your browser. Your photo never leaves your device.</li>
+        <li>If Gemini can&apos;t make your film, the <b>pixel preview</b> you get instead is drawn in your browser, without sending your photo anywhere.</li>
         <li>
           When you make a <b>Gemini film</b>, your photo is sent to our server and on to Google&apos;s Gemini API to make the film. Our server passes it along
           and does not save it.

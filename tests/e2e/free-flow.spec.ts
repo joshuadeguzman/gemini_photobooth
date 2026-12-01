@@ -6,9 +6,9 @@ const PNG = Buffer.from(
   "base64",
 );
 
-test("free mode: face -> place -> video -> print -> save", async ({ page }) => {
+test("no key and no free films: Roll it asks for a key; a Gemini failure falls back to the pixel preview", async ({ page }) => {
   const geminiCalls: string[] = [];
-  // Mock every Gemini route. Free mode must never call them.
+  // Mock every Gemini route to fail, so the booth falls back to the pixel preview.
   await page.route("**/api/config", (r) => r.fulfill({ json: { serverKey: false } }));
   for (const p of ["**/api/image", "**/api/video", "**/api/video/**"]) {
     await page.route(p, (r) => {
@@ -54,14 +54,18 @@ test("free mode: face -> place -> video -> print -> save", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Output" })).toHaveCount(0);
   await page.getByRole("group", { name: "Length" }).getByRole("button", { name: "4s" }).click();
   await page.getByRole("group", { name: "Style" }).getByRole("button", { name: "Comic" }).click();
-  // Gemini needs a key; without one we stay in free mode.
-  await expect(page.getByRole("group", { name: "Made by" }).getByRole("button", { name: "Free preview" })).toHaveAttribute("aria-pressed", "true");
-  // No free films and no key: tapping Gemini says so and asks for a key.
-  await page.getByRole("group", { name: "Made by" }).getByRole("button", { name: "Gemini" }).click();
+  // Gemini is the only way to make a film: there is no "Free preview" choice.
+  await expect(page.getByRole("group", { name: "Made by" })).toHaveCount(0);
+  // No free films and no key: Roll it says so and asks for a key.
+  await page.getByRole("button", { name: "Roll it!" }).click();
   await expect(page.getByRole("heading", { name: "We just ran out of free videos" })).toBeVisible();
   await expect(page.getByTestId("out-of-free")).toContainText("paste your own Gemini API key");
-  await page.getByRole("button", { name: "Close" }).click();
+  // The guest pastes a key; Gemini then fails (mocked), so they get the pixel preview instead.
+  await page.locator("#gk").fill("test-gemini-key-not-real-0000000000000");
+  await page.getByRole("button", { name: "Save key" }).click();
+  await page.getByTestId("consent").check();
   await page.getByRole("button", { name: "Roll it!" }).click();
+  await page.getByRole("button", { name: "Make it" }).click();
 
   // 4. print
   await expect(page.getByRole("heading", { name: "Your film is ready!" })).toBeVisible({ timeout: 25_000 });
@@ -82,7 +86,7 @@ test("free mode: face -> place -> video -> print -> save", async ({ page }) => {
   await page.getByRole("button", { name: "Try another place" }).click();
   await expect(page.getByRole("heading", { name: "Pick a place" })).toBeVisible();
 
-  expect(geminiCalls).toEqual([]);
+  expect(geminiCalls.length).toBeGreaterThan(0); // it tried Gemini first
   // No horizontal scroll at 400px.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

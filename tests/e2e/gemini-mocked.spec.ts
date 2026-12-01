@@ -30,8 +30,8 @@ test("gemini mode (mocked): consent, key header, video with cost confirm and pol
   await page.getByTestId("scene-leah").click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
 
-  // With a key and a real photo, Gemini is already the default.
-  await expect(page.getByRole("group", { name: "Made by" }).getByRole("button", { name: "Gemini" })).toHaveAttribute("aria-pressed", "true");
+  // Gemini is the only way to make a film.
+  await expect(page.getByRole("group", { name: "Made by" })).toHaveCount(0);
   await expect(page.getByText("Estimated cost on your key")).toBeVisible();
   const roll = page.getByRole("button", { name: "Roll it!" });
   await expect(roll).toBeDisabled();

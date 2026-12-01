@@ -40,7 +40,7 @@ export function SettingsSheet({ free, localKey, reason, onSave, onClear, onClose
             {reason === "used"
               ? "Each guest gets one free film, and this device already made its one. "
               : "All the free Gemini videos are gone for now. "}
-            To keep making films, paste your own Gemini API key below. It&apos;s free to create one, and you can still use the free pixel preview without it.
+            To keep making films, paste your own Gemini API key below. It&apos;s free to create one.
           </p>
         )}
         {free?.on && !reason && (
@@ -74,7 +74,7 @@ export function SettingsSheet({ free, localKey, reason, onSave, onClear, onClose
           </button>
         </div>
         <p className="warn">
-          Image and video generation need a key on a Google Cloud project with <b>billing turned on</b>. A photo costs about {formatUsd(IMAGE_MODEL.usdPerImage)}. A {VIDEO_MODEL.defaultSeconds}s video costs about {formatUsd(estimateVideoUsd(VIDEO_MODEL.defaultSeconds))}. Without a key you still get the free pixel preview.
+          Image and video generation need a key on a Google Cloud project with <b>billing turned on</b>. A photo costs about {formatUsd(IMAGE_MODEL.usdPerImage)}. A {VIDEO_MODEL.defaultSeconds}s video costs about {formatUsd(estimateVideoUsd(VIDEO_MODEL.defaultSeconds))}.
         </p>
         <div className="actions">
           {localKey && (

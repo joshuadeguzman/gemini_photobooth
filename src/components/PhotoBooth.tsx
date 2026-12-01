@@ -15,7 +15,7 @@ import { BRAND } from "@/config/brand";
 import { GenError, activeVideo, clientId, fetchConfig, generatePhoto, keyStore, startVideo, waitForVideo, type FreeInfo } from "@/lib/client/api";
 import { dataUrlToBlob, downloadBlob, previewPng, previewVideo } from "@/lib/client/exporter";
 import { sfx, startDeveloping } from "@/lib/client/sfx";
-import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace, sampleFace } from "@/lib/faceCrop";
+import { FACE_PX, cropToCanvas, detectFace, faceCropRect, pixelFace } from "@/lib/faceCrop";
 import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixel";
 import { buildPrompt, type Output } from "@/lib/prompt";
 import { composeScene } from "@/lib/render25d";
@@ -83,13 +83,8 @@ export function PhotoBooth() {
   const [style, setStyle] = useState<StyleId>("pixel");
   const [out, setOut] = useState<Output>(OUTPUTS[0] ?? "video");
   const [seconds, setSeconds] = useState<number>(VIDEO_MODEL.defaultSeconds);
-  const [mode, setMode] = useState<Mode>("free");
-  /** True once the person picks "Made by" themselves; until then we pick for them. */
-  const modeTouched = useRef(false);
-  const chooseMode = (m: Mode) => {
-    modeTouched.current = true;
-    setMode(m);
-  };
+  // Gemini makes every film. The pixel preview only appears if Gemini fails.
+  const mode: Mode = "gemini";
   const [consent, setConsent] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<Result | null>(null);
@@ -206,12 +201,6 @@ export function PhotoBooth() {
     });
   }, []);
 
-  useEffect(() => {
-    if (!hasKey && mode === "gemini") setMode("free");
-    // With a key and a real photo, the real thing (Gemini) is the default.
-    if (hasKey && face?.jpeg && !modeTouched.current && mode === "free") setMode("gemini");
-  }, [hasKey, mode, face]);
-
   /* ---------- faces ---------- */
   const applyImage = useCallback(async (img: HTMLImageElement | HTMLCanvasElement) => {
     const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
@@ -245,13 +234,6 @@ export function PhotoBooth() {
     },
     [applyImage],
   );
-
-  const useSample = () => {
-    setFace({ small: sampleFace(FACE_PX.hero), big: sampleFace(FACE_PX.hero), thumb: sampleFace(FACE_PX.hero), jpeg: null });
-    setFaceLabel({ t: "Sample face", s: "Tap to change it." });
-    sfx.ding();
-    setMode("free");
-  };
 
   /* ---------- steps ---------- */
   const go = useCallback(
@@ -294,8 +276,13 @@ export function PhotoBooth() {
 
   /* ---------- snap ---------- */
   const busy = phase === "count" || phase === "dev" || phase === "gen";
-  const geminiReady = mode === "gemini" && hasKey && !!face?.jpeg;
-  const canSnap = !busy && !!face && (mode === "free" || (geminiReady && consent));
+  const geminiReady = hasKey && !!face?.jpeg;
+  const canSnap = !busy && geminiReady && consent;
+  /** Roll it: without a key (or a free film left) it asks for a key instead. */
+  const roll = () => {
+    if (!hasKey) openKey(free?.on && free.usedHere ? "used" : "gone");
+    else void snap();
+  };
 
   /** Guards against a double tap starting two shows. */
   const snapping = useRef(false);
@@ -555,9 +542,6 @@ export function PhotoBooth() {
               </label>
               <Webcam onShot={(c) => void applyImage(c)} onUnavailable={() => fileRef.current?.click()} />
               <div className="actions">
-                <button className="btn ghost" type="button" onClick={useSample}>
-                  Use a sample face
-                </button>
                 <button
                   className="btn primary"
                   type="button"
@@ -656,39 +640,17 @@ export function PhotoBooth() {
                   </button>
                 ))}
               </div>
-              <p className="label">Made by</p>
-              <div className="seg" role="group" aria-label="Made by">
-                <button type="button" aria-pressed={mode === "free"} onClick={() => chooseMode("free")}>Free preview</button>
-                <button
-                  type="button"
-                  aria-pressed={mode === "gemini"}
-                  disabled={!face?.jpeg}
-                  onClick={() => (hasKey ? chooseMode("gemini") : openKey(free?.on && free.usedHere ? "used" : "gone"))}
-                >
-                  Gemini
-                </button>
-              </div>
-  
-              {mode === "free" ? (
-                <p className="note">
-                  The free preview is drawn in your browser: pixel layers with a moving camera.{" "}
-                {face && !face.jpeg
-                  ? "Gemini needs a real photo, not the sample face."
-                  : freeGoneHere
-                    ? free?.usedHere
-                      ? "You already made your free film. Add your own Gemini key (top right) for more."
-                      : "The booth's free films are all gone! Add your own Gemini key (top right) to keep going."
-                    : hasKey
-                      ? ""
-                      : "Add a Gemini key (top right) to make a real photo or video."}
-                </p>
-              ) : (
+              {(
                 <>
                   <p className="note">
                     {out === "photo" ? `${IMAGE_MODEL.label} makes a 3:4 photo.` : `${VIDEO_MODEL.label} makes a ${seconds}s vertical video with sound.`}{" "}
                     {usingFree && free ? (
                       <>
                         <b>Free film on us!</b> {free.left} of {free.limit} left, one per guest.
+                      </>
+                    ) : !hasKey ? (
+                      <>
+                        {freeGoneHere && free?.usedHere ? "You already made your free film." : "The free films are all gone for now."} Add your own Gemini key to keep going.
                       </>
                     ) : (
                       <>
@@ -705,7 +667,7 @@ export function PhotoBooth() {
   
               <div className="actions">
                 <button className="btn ghost" type="button" onClick={() => go("scene")}>Back</button>
-                <button className="btn primary big" type="button" data-sfx="none" disabled={!canSnap} onClick={() => void snap()}>
+                <button className="btn primary big" type="button" data-sfx="none" disabled={busy || !face?.jpeg || (hasKey && !consent)} onClick={roll}>
                   {out === "photo" ? "Snap it!" : "Roll it!"}
                 </button>
               </div>
@@ -742,14 +704,6 @@ export function PhotoBooth() {
                   ? `Made by ${result.out === "photo" ? IMAGE_MODEL.label : VIDEO_MODEL.label} from your face and the prompt below. It carries an invisible SynthID watermark.`
                   : "This is a pixel preview made in your browser. With a Gemini key, the app sends the prompt below to Nano Banana for photos and to Gemini Omni for videos."}
               </p>
-              {result.mode === "free" && !result.fallback && hasKey && face?.jpeg && (
-                <p className="warn" role="status">
-                  This one is the free pixel preview, made without Gemini.{" "}
-                  <button className="btn small" type="button" onClick={() => { chooseMode("gemini"); go("make"); }}>
-                    Make it with {result.out === "photo" ? IMAGE_MODEL.label : VIDEO_MODEL.label}
-                  </button>
-                </p>
-              )}
               <div className="actions">
                 <button className="btn primary" type="button" onClick={() => void save()} disabled={busySaving}>
                   {result.out === "photo" ? "Save photo" : "Save video"}
@@ -792,7 +746,7 @@ export function PhotoBooth() {
           <section className="panel" data-p="start">
             <h2>Be the star of your own film</h2>
             <p className="lede">
-              Your face goes on a pixel hero. Pick a spot in Zamboanga or Cebu and watch yourself run, swim, dance or splash there. Add a Gemini key to turn it into a real photo or video.
+              Snap a selfie, pick a spot in Zamboanga or Cebu, and Gemini Omni makes you the star of a short film there.
             </p>
             <div className="actions">
               <button className="btn primary big" type="button" onClick={() => go("photo")}>
@@ -825,7 +779,7 @@ export function PhotoBooth() {
                 <b>Your film may be shared.</b> If you add it to the gallery, it is shown publicly on this website, may be played on screens at the event, and may be shared by others.
               </li>
               <li>
-                <b>Your photo goes to Google Gemini</b> only when you make a Gemini film, under Google&apos;s Gemini API terms. We don&apos;t store your photo. The free pixel preview never leaves this device.
+                <b>Your photo goes to Google Gemini</b> only when you make a Gemini film, under Google&apos;s Gemini API terms. We don&apos;t store your photo.
               </li>
               <li>
                 <b>We don&apos;t sell your data</b>, use it for ads, or use it to train AI. Films that aren&apos;t added to the gallery are deleted within a day.
