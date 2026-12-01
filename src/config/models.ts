@@ -90,8 +90,21 @@ function freeRound(v: string | undefined): string {
   return "zamboanga";
 }
 
+const ROUND = freeRound(process.env.FREE_ROUND);
+
+/**
+ * How many free films this round gives. FREE_VIDEO_LIMIT_<ROUND> (for example
+ * FREE_VIDEO_LIMIT_ZAMBOANGA=30) wins over FREE_VIDEO_LIMIT, so each event can
+ * have its own allowance. Unset or 0 means no free films.
+ */
+function freeLimit(): number {
+  const own = process.env[`FREE_VIDEO_LIMIT_${ROUND.toUpperCase().replace(/-/g, "_")}`];
+  const raw = own !== undefined && own !== "" ? own : process.env.FREE_VIDEO_LIMIT;
+  return Math.max(0, Math.floor(Number(raw ?? 0)) || 0);
+}
+
 export const FREE_FILMS = {
-  videos: Math.max(0, Number(process.env.FREE_VIDEO_LIMIT ?? 0) || 0),
+  videos: freeLimit(),
   seconds: 4,
   perDevice: 1,
   /**
@@ -99,7 +112,7 @@ export const FREE_FILMS = {
    * counts from zero in its own storage folder, so a new event gets a fresh
    * allowance without deleting anything. Letters, digits and dashes.
    */
-  round: freeRound(process.env.FREE_ROUND),
+  round: ROUND,
 } as const;
 
 export const LIMITS = {

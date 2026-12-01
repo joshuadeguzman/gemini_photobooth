@@ -113,7 +113,7 @@ How video works on Vercel:
 
 ## Free films on the booth's key
 
-**Off by default: the public booth is bring your own key.** For an event, set `GEMINI_API_KEY` and `FREE_VIDEO_LIMIT` (for example `30`) on the server, and the booth pays for that many films: one per guest, always 4 seconds. `FREE_ROUND` names the round (default `zamboanga`); a new name starts a fresh count for the next event.
+**Off by default: the public booth is bring your own key.** For an event, set `GEMINI_API_KEY` and `FREE_VIDEO_LIMIT` (for example `30`) on the server, and the booth pays for that many films: one per guest, always 4 seconds. `FREE_ROUND` names the round (default `zamboanga`); a new name starts a fresh count for the next event. `FREE_VIDEO_LIMIT_<ROUND>` (for example `FREE_VIDEO_LIMIT_ZAMBOANGA=30`) sets one round's limit and wins over `FREE_VIDEO_LIMIT`.
 
 - **Spend is capped** at `FREE_VIDEO_LIMIT` × about $0.28, so 30 films cost roughly **$8.40**. Unset or `0` means no free films.
 - **The count is exact.** Each free film claims a numbered slot in Blob storage, and Blob refuses to overwrite an existing slot. So the cap holds even when many guests press Roll it at the same moment, and a test checks this with 40 guests pressing at once.
