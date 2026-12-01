@@ -1,0 +1,526 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Gemini Photobooth</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Google+Sans+Flex:opsz,wght@6..144,400..700&display=swap">
+<style>
+/* Layout: a small top bar with the step tracker, the 3D booth in the middle, and one step panel under it.
+   Only the current step shows. On the result step the print slides out next to the booth (under it on phones).
+   One light look by choice: a bright arcade booth. */
+:root{
+  --bg:#fbf6ec; --ink:#23212b; --muted:#6b6676; --line:#e7dfcf;
+  --yellow:#ffcf4a; --teal:#2ec4b6; --pink:#ef476f; --blue:#3a86ff; --ok:#1f9d6b;
+  --pixel:"Pixelify Sans","Courier New",monospace;
+  --sans:"Google Sans Flex","Google Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.5;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:24px 24px;background-position:-1px -1px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:68rem;margin:0 auto;padding-block:16px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{font-family:var(--pixel);font-weight:700;font-size:24px;line-height:1;letter-spacing:.02em;background:none;border:0;padding:0;cursor:pointer}
+.brand span{color:var(--pink)}
+.track{display:flex;gap:6px;list-style:none;margin:0;padding:0;font-family:var(--pixel);font-size:14px}
+.track li{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.track li+li::before{content:"";width:16px;height:3px;background:var(--line)}
+.track b{display:inline-grid;place-items:center;width:24px;height:24px;border:2px solid var(--muted);font-weight:500}
+.track li.on{color:var(--ink)}.track li.on b{background:var(--ink);border-color:var(--ink);color:var(--yellow)}
+.track li.done b{background:var(--teal);border-color:var(--teal);color:#fff}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:center;margin-top:8px}
+.stage.withprint{grid-template-columns:minmax(0,1fr) 300px}
+.boothbox{position:relative;height:min(52vh,470px);min-height:300px;cursor:grab;touch-action:pan-y}
+.boothbox:active{cursor:grabbing}
+#booth{width:100%;height:100%;display:block;image-rendering:pixelated}
+.flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50;transition:opacity .5s}
+.flash.on{opacity:1;transition:none}
+.print{background:#fffdf8;padding:12px 12px 16px;box-shadow:6px 6px 0 var(--ink);border:3px solid var(--ink);transform:translateY(-40px) rotate(-2deg);opacity:0;transition:transform .9s cubic-bezier(.2,.9,.3,1.2),opacity .4s}
+.print.out{transform:translateY(0) rotate(-2deg);opacity:1}
+.print canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+.print .cap{font-family:var(--pixel);font-size:16px;margin:10px 0 0}
+.print .meta{font-size:13px;color:var(--muted);margin:0}
+/* panels */
+.panel{max-width:40rem;margin:12px auto 0;text-align:center;animation:rise .35s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.panel h2{font-family:var(--pixel);font-weight:700;font-size:30px;line-height:1.15;margin:0 0 6px;text-wrap:balance}
+.panel .lede{color:var(--muted);margin:0 auto 18px;max-width:32rem}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.btn{font-family:var(--pixel);font-weight:500;font-size:18px;border:3px solid var(--ink);background:#fff;padding:9px 18px;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.btn.primary{background:var(--yellow)}
+.btn.big{font-size:24px;padding:12px 28px}
+.btn.ghost{background:none;box-shadow:none;border-color:transparent;text-decoration:underline}
+.btn.ghost:hover,.btn.ghost:active{transform:none;box-shadow:none}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:4px 4px 0 var(--ink)}
+.drop{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:center;border:3px dashed var(--muted);padding:14px;cursor:pointer;background:rgba(255,255,255,.7);text-align:left;max-width:30rem;margin:0 auto}
+.drop.over{border-color:var(--blue);background:#eef4ff}
+.drop canvas{width:96px;height:96px;image-rendering:pixelated;background:#efe8da;border-radius:50%}
+.drop b{font-family:var(--pixel);font-size:19px;font-weight:500;display:block}
+.drop span{font-size:14px;color:var(--muted)}
+.scenes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;text-align:left}
+.scene{border:0;background:none;padding:0;cursor:pointer;min-width:0}
+.scene canvas{width:100%;height:auto;aspect-ratio:3/4;display:block;image-rendering:pixelated;border:3px solid var(--ink);transition:transform .12s}
+.scene:hover canvas{transform:translateY(-3px)}
+.scene b{display:block;font-size:14px;line-height:1.25;margin-top:6px}
+.scene small{display:block;font-size:12.5px;color:var(--muted);line-height:1.3}
+.scene[aria-pressed="true"] canvas{border-color:var(--pink);box-shadow:5px 5px 0 var(--pink)}
+.label{font-family:var(--pixel);font-size:16px;margin:16px 0 8px}
+.seg{display:flex;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:#fff;max-width:26rem;margin:0 auto}
+.seg button{flex:1;border:0;background:none;padding:10px 6px;font-family:var(--pixel);font-size:17px;cursor:pointer}
+.seg button+button{border-left:3px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--teal);color:#fff}
+.note{font-size:13px;color:var(--muted);margin:16px auto 0;max-width:30rem}
+details{margin:22px auto 0;max-width:40rem;text-align:left}
+summary{font-family:var(--pixel);font-size:17px;cursor:pointer}
+.prompt{position:relative;margin-top:10px}
+.prompt .model{font-size:13px;color:var(--muted);margin:0 0 6px}
+.prompt pre{margin:0;background:#fff;border:3px solid var(--ink);padding:14px 76px 14px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;font-family:var(--sans)}
+.prompt .btn{position:absolute;top:30px;right:8px;font-size:14px;padding:4px 10px;box-shadow:2px 2px 0 var(--ink)}
+.toast{font-size:13px;color:var(--ok);min-height:20px;margin-top:8px}
+@media (max-width:860px){
+  .stage.withprint{grid-template-columns:1fr}
+  .boothbox{height:42vh;min-height:260px}
+  .scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .panel h2{font-size:25px}
+  .track span{display:none}
+}
+@media (prefers-reduced-motion:reduce){.print,.flash{transition:none}.panel{animation:none}}
+</style>
+
+<div class="flash" id="flash"></div>
+<div class="wrap">
+  <div class="top">
+    <button class="brand" id="home" type="button">GEMINI <span>PHOTOBOOTH</span></button>
+    <ol class="track" id="track" hidden>
+      <li data-k="photo"><b>1</b><span>You</span></li>
+      <li data-k="scene"><b>2</b><span>Place</span></li>
+      <li data-k="make"><b>3</b><span>Style</span></li>
+      <li data-k="result"><b>4</b><span>Print</span></li>
+    </ol>
+  </div>
+
+  <section class="stage" id="stage">
+    <div class="boothbox" id="boothbox"><canvas id="booth" aria-label="A 3D pixel art photo booth. Drag to turn it."></canvas></div>
+    <div class="tray" id="tray" hidden aria-live="polite">
+      <div class="print" id="print">
+        <canvas id="out" width="360" height="480"></canvas>
+        <p class="cap" id="outCap"></p>
+        <p class="meta" id="outMeta"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" data-p="start">
+    <h2>Be the star of Cebu in pixels</h2>
+    <p class="lede">Your face goes on a pixel hero. Pick a spot in Cebu and watch yourself run, swim, dance or splash there.</p>
+    <div class="actions"><button class="btn primary big" data-go="photo" type="button">Step inside</button></div>
+  </section>
+
+  <section class="panel" data-p="photo" hidden>
+    <h2>First, your face</h2>
+    <p class="lede">A front-facing selfie works best. It stays on this device.</p>
+    <label class="drop" id="drop">
+      <canvas id="thumb" width="14" height="14"></canvas>
+      <div><b id="dropT">Upload a selfie</b><span id="dropS">Tap here or drop a photo.</span></div>
+      <input type="file" id="file" accept="image/*" hidden>
+    </label>
+    <div class="actions">
+      <button class="btn ghost" id="sampleBtn" type="button">Use a sample face</button>
+      <button class="btn primary" id="toScene" data-go="scene" type="button" disabled>Next</button>
+    </div>
+  </section>
+
+  <section class="panel" data-p="scene" hidden>
+    <h2>Where in Cebu?</h2>
+    <p class="lede">Each place has its own move.</p>
+    <div class="scenes" id="scenes"></div>
+    <div class="actions">
+      <button class="btn ghost" data-go="photo" type="button">Back</button>
+      <button class="btn primary" data-go="make" type="button">Next</button>
+    </div>
+  </section>
+
+  <section class="panel" data-p="make" hidden>
+    <h2>Photo or video?</h2>
+    <p class="lede" id="makeLede"></p>
+    <div class="seg" role="group" aria-label="Output">
+      <button type="button" data-out="photo" aria-pressed="true">Photo</button>
+      <button type="button" data-out="video" aria-pressed="false">4 second video</button>
+    </div>
+    <p class="label">Style</p>
+    <div class="seg" role="group" aria-label="Style" id="styles"></div>
+    <div class="actions">
+      <button class="btn ghost" data-go="scene" type="button">Back</button>
+      <button class="btn primary big" id="goBtn" type="button">Snap it!</button>
+    </div>
+  </section>
+
+  <section class="panel" data-p="result" hidden>
+    <h2 id="resTitle">Looking good!</h2>
+    <p class="lede">This is a pixel preview made in your browser. With your own Gemini key, the app sends the prompt below to Nano Banana for photos and to Veo for videos.</p>
+    <div class="actions">
+      <button class="btn primary" id="dlBtn" type="button">Save</button>
+      <button class="btn" data-go="scene" type="button">Try another place</button>
+      <button class="btn ghost" data-go="photo" type="button">New face</button>
+    </div>
+    <div class="toast" id="toast"></div>
+    <details>
+      <summary>The prompt for Gemini</summary>
+      <div class="prompt">
+        <p class="model" id="promptModel"></p>
+        <pre id="promptText"></pre>
+        <button class="btn" id="copyBtn" type="button">Copy</button>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const W=90,H=120;
+/* ---------- tiny helpers ---------- */
+function R(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rect(g,x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function bands(g,cs,y0,y1){const h=(y1-y0)/cs.length;cs.forEach((c,i)=>rect(g,0,y0+i*h,W,Math.ceil(h)+1,c))}
+const F={A:"010101111101101",B:"110101110101110",C:"011100100100011",D:"110101101101110",E:"111100110100111",F:"111100110100100",G:"011100101101011",H:"101101111101101",I:"111010010010111",J:"001001001101010",K:"101101110101101",L:"100100100100111",M:"101111111101101",N:"110101101101101",O:"010101101101010",P:"110101110100100",Q:"010101101110011",R:"110101110101101",S:"011100010001110",T:"111010010010010",U:"101101101101111",V:"101101101101010",W:"101101111111101",X:"101101010101101",Y:"101101010010010",Z:"111001010100111","0":"111101101101111","1":"010110010010111","2":"110001010100111","3":"110001010001110","4":"101101111001001","5":"111100110001110","6":"011100111101111","7":"111001010010010","8":"111101111101111","9":"111101111001110","'":"010010000000000","!":"010010010000010",".":"000000000000010","-":"000000111000000"," ":"000000000000000"};
+function text(g,s,x,y,k,c){g.fillStyle=c;for(const ch of s){const b=F[ch]||F[" "];for(let i=0;i<15;i++)if(b[i]==="1")g.fillRect(x+(i%3)*k,y+Math.floor(i/3)*k,k,k);x+=4*k}}
+function textW(s,k){return s.length*4*k-k}
+
+/* ---------- pixel scenes (drawn at 90x120) ---------- */
+function runner(g,x,y,t){const f=Math.floor(t*8)%2;rect(g,x+2,y,3,3,"#f1c27d");rect(g,x+2,y,3,1,"#2b1d14");rect(g,x+1,y+3,5,4,"#ff7b54");rect(g,x+2,y+7,3,2,"#1d3557");
+  if(f){rect(g,x+1,y+9,1,3,"#f1c27d");rect(g,x+5,y+9,1,2,"#f1c27d");rect(g,x,y+4,1,2,"#f1c27d");rect(g,x+6,y+3,1,2,"#f1c27d")}else{rect(g,x+3,y+9,1,3,"#f1c27d");rect(g,x+4,y+9,1,3,"#f1c27d");rect(g,x,y+3,1,2,"#f1c27d");rect(g,x+6,y+4,1,2,"#f1c27d")}}
+const DRAW={
+itpark(g,t){
+  bands(g,["#1d1b4b","#25235c","#2f2c6e","#3b3680","#4a4190"],0,72);
+  let r=R(7);for(let i=0;i<20;i++){const x=r()*W,y=r()*36;rect(g,x,y,1,1,(Math.floor(t*3)+i)%6?"#fff8d0":"#6b6bb0")}
+  r=R(11);let x=-2;while(x<W){const w=8+Math.floor(r()*10),h=34+Math.floor(r()*44),top=96-h;rect(g,x,top,w,h,r()>.5?"#2b3263":"#343c75");
+    for(let wy=top+3;wy<94;wy+=4)for(let wx=x+2;wx<x+w-2;wx+=3){if(r()>.45)rect(g,wx,wy,1,2,((wx*7+wy*3+Math.floor(t*2))%23===0)?"#ffffff":"#ffd56b")}x+=w+1}
+  text(g,"IT PARK",31,22,1,"#7ef0e0");
+  rect(g,0,96,W,24,"#3b3a4a");rect(g,0,96,W,2,"#55546a");
+  for(let i=0;i<8;i++){const dx=((i*16-t*30)%128+128)%128-16;rect(g,dx,108,8,1,"#ffd56b")}
+  for(const lx of [10,50,82]){g.fillStyle="rgba(255,243,176,.16)";g.fillRect(lx-4,74,9,22);rect(g,lx,74,1,22,"#8a89a3");rect(g,lx-1,73,3,1,"#fff3b0")}
+},
+moalboal(g,t){
+  bands(g,["#a9e8ff","#86d8f5","#62c4ea","#43a9db","#2f8cc8","#2273b3","#1b5e9b","#174f86"],0,H);
+  for(let i=0;i<5;i++){const x0=6+i*20+Math.sin(t+i)*3;for(let y=0;y<80;y++){g.fillStyle="rgba(255,255,255,.10)";g.fillRect(Math.round(x0+y*.3),y,3,1)}}
+  let r=R(5);for(let i=0;i<170;i++){const a=r()*6.283+t*.9,rad=12+r()*18;const cx=48+Math.cos(a)*rad*1.15,cy=60+Math.sin(a)*rad*.7+Math.sin(t*2+i);rect(g,cx,cy,2,1,"#1f3f61");if(i%3===0)rect(g,cx,cy,1,1,"#d6ecff")}
+  rect(g,0,108,W,12,"#e9d8a6");r=R(9);for(let i=0;i<14;i++){const x=r()*W,h=3+r()*8;rect(g,x,108-h,2+r()*3,h,["#ff6f91","#ffc75f","#845ec2","#ff9671"][i%4])}
+  for(let i=0;i<8;i++){const y=(H-((i*17+t*14)%H));rect(g,10+i*11+Math.sin(t*3+i)*2,y,1,1,"#e9fbff")}
+},
+shrine(g,t){
+  bands(g,["#ffe3b3","#ffd29a","#ffc184","#ffb070","#ff9f62"],0,72);
+  for(let y=-6;y<=6;y++){const w=Math.round(Math.sqrt(36-y*y));rect(g,68-w,20+y,w*2,1,"#fff1c4")}
+  rect(g,0,72,W,6,"#7fb7c9");rect(g,0,78,W,42,"#e9d3ae");for(let y=82;y<H;y+=6)rect(g,0,y,W,1,"#dcc298");
+  for(const px of [6,80]){rect(g,px,48,2,32,"#7a5a3a");rect(g,px-6,46,14,3,"#3a7d44");rect(g,px-4,43,10,3,"#55a630");rect(g,px-7,49,5,2,"#3a7d44");rect(g,px+3,49,6,2,"#3a7d44")}
+  rect(g,37,64,16,18,"#cfc2a8");rect(g,34,82,22,4,"#bfae90");
+  rect(g,42,42,6,22,"#5b4636");rect(g,43,37,4,5,"#5b4636");rect(g,48,30,2,14,"#5b4636");rect(g,48,26,1,5,"#8a7a66");rect(g,38,47,4,9,"#4a382b");
+  g.fillStyle="rgba(255,110,50,.16)";g.fillRect(0,0,10,H);g.fillStyle="rgba(255,150,80,.08)";g.fillRect(10,0,8,H);
+  const r=R(Math.floor(t*12));for(let i=0;i<130;i++)rect(g,r()*W,r()*H,1,1,"rgba(60,40,20,.13)");
+  text(g,"'26 11 29",W-textW("'26 11 29",1)-4,H-9,1,"#ff8a1f");
+},
+sinulog(g,t){
+  bands(g,["#9ad9ff","#b6e6ff","#d4f1ff"],0,62);
+  const cs=["#ffd6a5","#caffbf","#bdb2ff","#ffc6ff","#a0c4ff"];let r=R(4),x=0,i=0;
+  while(x<W){const w=12+Math.floor(r()*8),h=26+Math.floor(r()*20);rect(g,x,92-h,w,h,cs[i++%5]);for(let wy=92-h+3;wy<88;wy+=5)for(let wx=x+2;wx<x+w-2;wx+=4)rect(g,wx,wy,2,2,"#fffaf0");x+=w}
+  for(let k=0;k<W;k+=6){const y=26+Math.round(Math.sin(k/14)*3);rect(g,k,y,6,1,"#6b6676");rect(g,k+1,y+1,3,2+((k/6+Math.floor(t*4))%2),["#ef476f","#ffd166","#06d6a0","#118ab2"][(k/6)%4])}
+  rect(g,0,92,W,28,"#d9cbb3");
+  const dc=["#ef476f","#ffd166","#06d6a0","#118ab2","#f78c6b"];
+  for(let d=0;d<5;d++){const dx=4+d*18,dy=78+Math.round(Math.sin(t*6+d)*2),up=(Math.floor(t*4)+d)%2;
+    rect(g,dx+2,dy-6,1,4,"#ff477e");rect(g,dx+4,dy-7,1,5,"#ffd166");rect(g,dx+6,dy-6,1,4,"#06d6a0");
+    rect(g,dx+2,dy-2,5,4,"#b5835a");rect(g,dx+1,dy+2,7,8,dc[d]);rect(g,dx+2,dy+10,2,4,"#b5835a");rect(g,dx+5,dy+10,2,4,"#b5835a");
+    if(up){rect(g,dx-1,dy-2,2,4,"#b5835a");rect(g,dx+8,dy-2,2,4,"#b5835a")}else{rect(g,dx-1,dy+3,2,4,"#b5835a");rect(g,dx+8,dy+3,2,4,"#b5835a")}}
+  r=R(3);for(let k=0;k<80;k++){const cx=r()*W+Math.sin(t+k)*3,cy=(r()*H+t*24)%H;rect(g,cx,cy,1,1,dc[k%5])}
+},
+leah(g,t){
+  bands(g,["#3d2c6b","#5b3a8c","#8a4a9e","#c85a8e","#f07a6a","#ff9e5e","#ffc46b"],0,80);
+  for(let y=-8;y<=0;y++){const w=Math.round(Math.sqrt(64-y*y));rect(g,45-w,78+y,w*2,1,"#ffe7a3")}
+  rect(g,0,80,W,40,"#2b2340");for(let k=0;k<W;k+=2)rect(g,k,78+Math.round(Math.sin(k/9)*2),2,4,"#2b2340");
+  let r=R(9);for(let i=0;i<70;i++){const x=r()*W,y=92+r()*26;rect(g,x,y,1,1,((i+Math.floor(t*3))%7)?"#ffd56b":"#ff9e5e")}
+  rect(g,18,66,54,4,"#efe6da");rect(g,22,70,46,2,"#ddd2c2");rect(g,26,72,38,2,"#cfc2ae");
+  for(let i=0;i<7;i++)rect(g,21+i*8,48,3,18,"#fff7ea");rect(g,18,44,54,4,"#efe6da");
+  for(let k=0;k<7;k++)rect(g,45-k*4,37+k,k*8,1,"#efe6da");
+  g.fillStyle="rgba(255,200,120,.12)";g.fillRect(18,37,54,35);
+},
+kawasan(g,t){
+  bands(g,["#d6f2d8","#bfe9c8","#9edbb0","#7cc896"],0,56);
+  rect(g,0,10,30,64,"#7d8c7a");rect(g,60,10,30,64,"#7d8c7a");rect(g,0,10,30,3,"#94a390");rect(g,60,10,30,3,"#94a390");
+  let r=R(6);for(let i=0;i<40;i++){const x=r()<.5?r()*30:60+r()*30;rect(g,x,8+r()*40,4+r()*5,3,r()>.5?"#2f6b3f":"#3f8f4f")}
+  rect(g,30,8,30,66,"#e4f8ff");for(let k=0;k<60;k++){const x=30+((k*7)%30),y=((k*11+t*46)%66)+8;rect(g,x,y,1,4,"#a9def5")}
+  g.fillStyle="rgba(255,255,255,.55)";for(let k=0;k<6;k++)g.fillRect(28+k*6+Math.round(Math.sin(t*3+k)*2),70,6,4);
+  bands(g,["#5fe0d8","#3fd0c9","#2fb8b5","#249f9f"],74,120);
+  for(let k=0;k<6;k++){const y=80+k*7,x=((k*23+t*12)%110)-20;rect(g,x,y,14,1,"#a8f0ea")}
+  rect(g,60,98,24,4,"#c9a066");for(let k=0;k<6;k++)rect(g,61+k*4,98,1,4,"#9c7748");
+}};
+
+
+/* ---------- the hero: your face on a pixel body ---------- */
+const SKIN="#e0a878";
+function head(g,x,y,face){rect(g,x-1,y+2,16,10,"#23212b");rect(g,x+2,y-1,10,16,"#23212b");rect(g,x,y,14,14,"#23212b");if(face){g.imageSmoothingEnabled=false;g.drawImage(face,x,y,14,14)}}
+function hero(g,x,y,pose,t,shirt,face){
+  x=Math.round(x);y=Math.round(y);const f=Math.floor(t*8)%2;
+  if(pose==="swim"){
+    const k=Math.floor(t*6)%2;
+    rect(g,x-13,y+3,13,8,shirt);rect(g,x-21,y+4,8,3,SKIN);rect(g,x-21,y+8,8,3,SKIN);
+    rect(g,x-25,y+2+k*2,4,4,"#ffd166");rect(g,x-25,y+8-k*2,4,4,"#ffd166");
+    rect(g,x-6,y+11+k,2,4,SKIN);rect(g,x-11,y+11-k,2,4,SKIN);
+    head(g,x,y,face);rect(g,x+12,y-6,2,8,"#ffd166");rect(g,x+11,y-6,3,2,"#ef476f");
+    if(Math.floor(t*3)%2)rect(g,x+13,y-10,1,1,"#e9fbff");return;
+  }
+  head(g,x,y,face);
+  rect(g,x+5,y+14,4,1,SKIN);rect(g,x+2,y+15,10,9,shirt);rect(g,x+3,y+24,8,3,"#1d3557");
+  if(pose==="run"){
+    if(f){rect(g,x+3,y+27,2,5,SKIN);rect(g,x+9,y+27,2,3,SKIN);rect(g,x+10,y+29,3,2,SKIN);rect(g,x+2,y+31,4,2,"#ef476f");rect(g,x+12,y+29,2,2,"#ef476f");rect(g,x,y+16,2,5,SKIN);rect(g,x+12,y+14,2,4,SKIN)}
+    else{rect(g,x+9,y+27,2,5,SKIN);rect(g,x+3,y+27,2,3,SKIN);rect(g,x+1,y+29,3,2,SKIN);rect(g,x+8,y+31,4,2,"#ef476f");rect(g,x,y+29,2,2,"#ef476f");rect(g,x+12,y+16,2,5,SKIN);rect(g,x,y+14,2,4,SKIN)}
+  }else if(pose==="dance"){
+    rect(g,x+3,y+27,2,5,SKIN);rect(g,x+9,y+27,2,5,SKIN);rect(g,x+2,y+31,4,2,"#ffd166");rect(g,x+8,y+31,4,2,"#ffd166");
+    if(f){rect(g,x-1,y+8,2,8,SKIN);rect(g,x+12,y+16,2,6,SKIN)}else{rect(g,x+13,y+8,2,8,SKIN);rect(g,x,y+16,2,6,SKIN)}
+    rect(g,x+3,y-4,1,4,"#ef476f");rect(g,x+6,y-6,2,6,"#ffd166");rect(g,x+10,y-4,1,4,"#06d6a0");
+  }else if(pose==="jump"){
+    rect(g,x+2,y+27,3,3,SKIN);rect(g,x+9,y+27,3,3,SKIN);rect(g,x+1,y+29,4,2,"#ef476f");rect(g,x+9,y+29,4,2,"#ef476f");
+    rect(g,x-2,y+7,2,9,SKIN);rect(g,x+14,y+7,2,9,SKIN);
+  }else if(pose==="camera"){
+    rect(g,x+3,y+27,2,5,SKIN);rect(g,x+9,y+27,2,5,SKIN);rect(g,x+2,y+31,4,2,"#23212b");rect(g,x+8,y+31,4,2,"#23212b");
+    rect(g,x+13,y+4,2,12,SKIN);rect(g,x+12,y+1,3,4,SKIN);rect(g,x,y+17,2,4,SKIN);
+    rect(g,x+1,y+17,9,6,"#2b2b2b");rect(g,x+2,y+16,3,1,"#2b2b2b");rect(g,x+4,y+18,3,3,"#9ad1ff");rect(g,x+8,y+18,1,1,"#ff8a1f");
+    if((t%1.6)<.12){rect(g,x+1,y+12,4,4,"#ffffff");rect(g,x-1,y+14,8,1,"#fff6c0")}
+  }
+}
+
+/* ---------- places, moves and prompts ---------- */
+const SCENES=[
+ {id:"itpark",name:"Cebu IT Park",move:"Night run past the food stalls",shirt:"#ff7b54",still:2.9,
+  place(g,t,face){hero(g,((t*20)%120)-20,78,"run",t,this.shirt,face)},
+  photo:"They are racing through Cebu IT Park at night in running gear, mid-stride, high-fiving a barbecue vendor at a street food stall, glowing office towers and string lights behind them.",
+  video:"They sprint along a lit street in Cebu IT Park at night, grab a stick of barbecue from a food stall without slowing down, and grin at the camera. Tracking shot, city sounds and footsteps."},
+ {id:"moalboal",name:"Moalboal",move:"Swim with the sardine run",shirt:"#ef476f",still:2,
+  place(g,t,face){hero(g,30+Math.sin(t*.8)*18,50+Math.sin(t*1.6)*4,"swim",t,this.shirt,face)},
+  photo:"They are snorkeling in clear blue water at Moalboal, Cebu, flashing a peace sign underwater while a giant swirling school of sardines forms a ring around them, sun rays from the surface.",
+  video:"They swim into a huge school of sardines at Moalboal; the fish part around them and swirl into a ring, and they give a thumbs up to the camera. Underwater sound, flickering sun rays."},
+ {id:"shrine",name:"Lapu-Lapu Shrine",move:"Hero pose with a film camera",shirt:"#3a86ff",still:.6,
+  place(g,t,face){hero(g,62,70,"camera",t,this.shirt,face)},
+  photo:"They are at the Lapu-Lapu Shrine in Mactan, Cebu, copying the statue's heroic pose with one arm raised while holding a vintage film camera. Shot on 35mm film with Fujifilm-style colors, soft grain, a light leak and an orange date stamp in the corner.",
+  video:"They strike the same heroic pose as the Lapu-Lapu statue in Mactan, then raise a vintage film camera and snap a photo of it. Warm 35mm film look, soft grain, shutter click."},
+ {id:"sinulog",name:"Sinulog",move:"Lead the street dance",shirt:"#ffd166",still:.2,
+  place(g,t,face){hero(g,38,78+Math.round(Math.sin(t*6)*2),"dance",t,this.shirt,face)},
+  photo:"They are leading the Sinulog festival parade in Cebu City, dancing in a bright costume with a feathered headdress, arms up, confetti in the air, drummers and a cheering crowd behind them.",
+  video:"They dance at the front of the Sinulog parade in Cebu City, arms up, feathers swaying, confetti falling, drums and a cheering crowd."},
+ {id:"leah",name:"Temple of Leah",move:"Jump shot at golden hour",shirt:"#06d6a0",still:.52,
+  place(g,t,face){hero(g,38,74-Math.abs(Math.sin(t*3))*10,"jump",t,this.shirt,face)},
+  photo:"They are doing a big mid-air jump shot on the grand steps of the Temple of Leah in Cebu at golden hour, white columns behind them and the city below.",
+  video:"They run up the steps of the Temple of Leah at golden hour, leap into a mid-air jump shot, land and laugh, the city lights coming on below."},
+ {id:"kawasan",name:"Kawasan Falls",move:"Cannonball into the pool",shirt:"#ef476f",still:.75,
+  place(g,t,face){const p=(t%2.4)/2.4;
+    if(p<.7){const q=p/.7,hx=66-30*q,hy=62-22*Math.sin(Math.PI*q)+30*q;for(let k=0;k<3;k++)rect(g,hx+16+k*2,hy+6+k*7,4,1,"#ffffff");hero(g,hx,hy,"jump",t,this.shirt,face)}
+    else{const q=(p-.7)/.3,r=Math.round(4+q*10);rect(g,43-r,96-Math.round(6*(1-q)),r*2,2,"#ffffff");rect(g,40-Math.round(r/2),90-Math.round(10*(1-q)),3,8,"#e9fbff");rect(g,44+Math.round(r/2),90-Math.round(10*(1-q)),3,8,"#e9fbff");if(q>.5)head(g,36,90,face)}},
+  photo:"They are mid-air doing a cannonball off a bamboo raft into the turquoise pool at Kawasan Falls in Badian, Cebu, the waterfall behind them, a huge splash about to happen.",
+  video:"They cannonball off a bamboo raft into the turquoise pool at Kawasan Falls, make a huge splash, then pop up grinning with the waterfall roaring behind them."}
+];
+const STYLES={
+ pixel:{name:"Pixel",p:"Render it as detailed 16-bit pixel art with a bright, limited palette and crisp pixels."},
+ photo:{name:"Real",p:"Make it look like a real photo with natural light and realistic textures."},
+ comic:{name:"Comic",p:"Render it as a bold comic panel with clean ink lines and flat colors."}
+};
+const sceneById=id=>SCENES.find(s=>s.id===id);
+
+/* ---------- state ---------- */
+const S={step:"start",face:null,big:null,scene:"itpark",style:"pixel",out:"photo",phase:"idle",count:0,result:null,t0:0};
+
+/* ---------- photo -> pixel face ---------- */
+function pixelFace(img,n,levels){
+  const c=document.createElement("canvas");c.width=n;c.height=n;const g=c.getContext("2d");
+  const side=Math.min(img.width,img.height)*.62,sx=(img.width-side)/2,sy=Math.max(0,(img.height-side)*.32);
+  g.imageSmoothingEnabled=true;g.drawImage(img,sx,sy,side,side,0,0,n,n);
+  const d=g.getImageData(0,0,n,n),a=d.data,st=255/(levels-1),c0=(n-1)/2,r2=(n/2+.3)*(n/2+.3);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4;for(let k=0;k<3;k++)a[i+k]=Math.round(Math.round(a[i+k]/st)*st);a[i+3]=((x-c0)**2+(y-c0)**2<=r2)?255:0}
+  g.putImageData(d,0,0);return c;
+}
+function sampleFace(n){
+  const c=document.createElement("canvas");c.width=n;c.height=n;const g=c.getContext("2d");const k=n/14;
+  const p=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(Math.round(x*k),Math.round(y*k),Math.ceil(w*k),Math.ceil(h*k))};
+  p(1,1,12,12,"#f1c27d");p(1,0,12,4,"#2b1d14");p(0,2,2,6,"#2b1d14");p(12,2,2,6,"#2b1d14");
+  p(4,6,2,2,"#23212b");p(8,6,2,2,"#23212b");p(3,9,2,1,"#ffadad");p(9,9,2,1,"#ffadad");p(5,10,4,1,"#c0392b");
+  const d=g.getImageData(0,0,n,n),a=d.data,c0=(n-1)/2,r2=(n/2+.3)**2;for(let y=0;y<n;y++)for(let x=0;x<n;x++)if((x-c0)**2+(y-c0)**2>r2)a[(y*n+x)*4+3]=0;g.putImageData(d,0,0);return c;
+}
+function setFace(img,sample){
+  S.face=img?pixelFace(img,14,7):sampleFace(14);S.big=img?pixelFace(img,28,8):sampleFace(28);
+  const tg=$("#thumb").getContext("2d");tg.clearRect(0,0,14,14);tg.drawImage(S.face,0,0);
+  $("#dropT").textContent=sample?"Sample face":"That's you!";$("#dropS").textContent="Tap to change it.";$("#toScene").disabled=false;
+}
+
+function compose(g,id,t,withHero){
+  g.imageSmoothingEnabled=false;g.clearRect(0,0,W,H);DRAW[id](g,t);
+  if(withHero){const sc=sceneById(id);sc.place(g,t,S.face)}
+}
+
+/* ---------- step 2: places ---------- */
+const thumbs=[];
+SCENES.forEach(sc=>{
+  const b=document.createElement("button");b.type="button";b.className="scene";b.setAttribute("aria-pressed",sc.id===S.scene);
+  const c=document.createElement("canvas");c.width=W;c.height=H;const n=document.createElement("b");n.textContent=sc.name;const m=document.createElement("small");m.textContent=sc.move;
+  b.append(c,n,m);b.onclick=()=>{S.scene=sc.id;document.querySelectorAll(".scene").forEach(x=>x.setAttribute("aria-pressed",x===b))};
+  $("#scenes").append(b);thumbs.push([c.getContext("2d"),sc.id]);
+});
+/* ---------- step 3: output and style ---------- */
+Object.entries(STYLES).forEach(([k,v])=>{const b=document.createElement("button");b.type="button";b.dataset.style=k;b.textContent=v.name;b.setAttribute("aria-pressed",k===S.style);
+  b.onclick=()=>{S.style=k;document.querySelectorAll("[data-style]").forEach(x=>x.setAttribute("aria-pressed",x===b))};$("#styles").append(b)});
+document.querySelectorAll("[data-out]").forEach(b=>b.onclick=()=>{S.out=b.dataset.out;document.querySelectorAll("[data-out]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#goBtn").textContent=S.out==="photo"?"Snap it!":"Roll it!"});
+
+/* ---------- prompts for the real app ---------- */
+function buildPrompt(r){
+  const sc=sceneById(r.scene),st=STYLES[r.style];
+  if(r.out==="photo")return{model:"Image model: Nano Banana · input: your selfie + this prompt",
+    text:`Make the person in the attached photo the main character. Keep their face clearly recognizable. ${sc.photo} ${st.p} Portrait 3:4, one main character, no added text.`};
+  return{model:"Video model: Veo · input: your selfie as the reference image + this prompt · 4 seconds",
+    text:`A 4-second vertical 9:16 video starring the person in the attached photo. Keep their face recognizable and the same in every frame. ${sc.video} ${st.p} Smooth natural motion, no text on screen.`};
+}
+$("#copyBtn").onclick=()=>{const t=$("#promptText").textContent,b=$("#copyBtn");
+  const ok=()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1400)};
+  const sel=()=>{const r=document.createRange();r.selectNodeContents($("#promptText"));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent="Selected";setTimeout(()=>b.textContent="Copy",1400)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,sel);else sel()};
+
+/* ---------- step 1: photo input ---------- */
+const drop=$("#drop"),file=$("#file");
+function load(f){if(!f||!/^image\//.test(f.type))return;const u=URL.createObjectURL(f),img=new Image();img.onload=()=>{setFace(img,false);URL.revokeObjectURL(u)};img.src=u}
+file.onchange=()=>load(file.files[0]);
+["dragenter","dragover"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",ev=>load(ev.dataTransfer.files[0]));
+$("#sampleBtn").onclick=()=>setFace(null,true);
+
+/* ---------- step flow ---------- */
+const ORDER=["photo","scene","make","result"];
+function go(step){
+  if((step==="scene"||step==="make")&&!S.face)step="photo";
+  S.step=step;document.querySelectorAll(".panel").forEach(p=>p.hidden=p.dataset.p!==step);
+  $("#track").hidden=step==="start";const idx=ORDER.indexOf(step);
+  document.querySelectorAll("#track li").forEach((li,i)=>{li.classList.toggle("on",i===idx);li.classList.toggle("done",i<idx)});
+  const res=step==="result";$("#tray").hidden=!res;$("#stage").classList.toggle("withprint",res);if(!res)$("#print").classList.remove("out");
+  if(step==="make"){const sc=sceneById(S.scene);$("#makeLede").textContent=`You at ${sc.name}: ${sc.move.toLowerCase()}.`}
+  if(!res&&S.phase==="result")S.phase="idle";
+  requestAnimationFrame(size);
+  const h=document.querySelector(`.panel[data-p="${step}"] h2`);if(h&&step!=="start"){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}
+}
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
+$("#home").onclick=()=>go("start");
+
+/* ---------- booth screen ---------- */
+const scr=document.createElement("canvas");scr.width=W;scr.height=H;const sg=scr.getContext("2d");
+function drawScreen(t){
+  sg.imageSmoothingEnabled=false;
+  if(S.phase==="count"){rect(sg,0,0,W,H,"#ef476f");const n=String(S.count);text(sg,n,(W-textW(n,10))/2,32,10,"#fffdf8");text(sg,"SMILE!",(W-textW("SMILE!",2))/2,96,2,"#ffd56b");return}
+  if(S.phase==="dev"){const r=R(Math.floor(t*20));for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const v=Math.floor(r()*60+30);rect(sg,x,y,2,2,`rgb(${v},${v},${v+12})`)}
+    rect(sg,0,52,W,16,"#23212b");text(sg,"DEVELOPING",(W-textW("DEVELOPING",1))/2,58,1,"#7ef0e0");return}
+  if(S.phase==="result"){compose(sg,S.result.scene,S.result.out==="video"?(t-S.t0):sceneById(S.result.scene).still,true);return}
+  if((S.step==="scene"||S.step==="make")&&S.face){DRAW[S.scene](sg,t);rect(sg,0,H-16,W,16,"#23212b");text(sg,"READY?",(W-textW("READY?",2))/2,H-13,2,"#ffd56b");return}
+  rect(sg,0,0,W,H,"#1d1f2b");for(let y=0;y<H;y+=3)rect(sg,0,y,W,1,"#23263a");
+  if(S.step==="photo"&&S.big){sg.drawImage(S.big,17,26,56,56);text(sg,"HI!",(W-textW("HI!",3))/2,92,3,"#ffd56b");return}
+  text(sg,"PIXEL",(W-textW("PIXEL",2))/2,18,2,"#7ef0e0");text(sg,"BOOTH",(W-textW("BOOTH",2))/2,32,2,"#7ef0e0");
+  rect(sg,33,54,24,16,"#ffcf4a");rect(sg,40,50,10,4,"#ffcf4a");rect(sg,40,57,10,10,"#23212b");rect(sg,42,59,6,6,"#3a86ff");rect(sg,52,56,3,2,"#ef476f");
+  if(Math.floor(t*2)%2)text(sg,S.step==="photo"?"ADD FACE":"STEP IN",(W-textW(S.step==="photo"?"ADD FACE":"STEP IN",2))/2,86,2,"#fffdf8");
+}
+/* ---------- 3D booth ---------- */
+const box=$("#boothbox"),cv=$("#booth");
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true});renderer.setPixelRatio(1);renderer.setClearColor(0x000000,0);
+const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(30,1,.1,100);cam.position.set(0,2.7,12.5);cam.lookAt(0,2.3,0);
+scene.add(new THREE.HemisphereLight(0xffffff,0xd9c7a7,.95));const dl=new THREE.DirectionalLight(0xffffff,.55);dl.position.set(4,8,6);scene.add(dl);
+const M=c=>new THREE.MeshLambertMaterial({color:c});
+const B=(w,h,d,mat,x,y,z,parent)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);(parent||G).add(m);return m};
+const G=new THREE.Group();scene.add(G);
+B(4.6,.25,2.6,M(0xe7dfcf),.6,.12,0);
+B(2.6,3.7,1.8,M(0xffcf4a),0,2.1,0);B(2.7,.2,1.9,M(0x2ec4b6),0,.33,0);B(2.7,.2,1.9,M(0x2ec4b6),0,3.95,0);
+B(1.62,2.06,.08,M(0x23212b),0,2.35,.92);
+const stex=new THREE.CanvasTexture(scr);stex.magFilter=THREE.NearestFilter;stex.minFilter=THREE.NearestFilter;stex.generateMipmaps=false;
+const screen=new THREE.Mesh(new THREE.PlaneGeometry(1.42,1.89),new THREE.MeshBasicMaterial({map:stex}));screen.position.set(0,2.35,.97);G.add(screen);
+const lensRing=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.18,12),M(0x23212b));lensRing.rotation.x=Math.PI/2;lensRing.position.set(0,3.62,.95);G.add(lensRing);
+const lens=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.2,10),new THREE.MeshBasicMaterial({color:0x3a86ff}));lens.rotation.x=Math.PI/2;lens.position.set(0,3.62,.98);G.add(lens);
+const led=B(.08,.08,.05,new THREE.MeshBasicMaterial({color:0xef476f}),.42,3.62,.93);
+B(1.1,.12,.06,M(0x23212b),0,.95,.92);
+// marquee with a pixel sign
+const mc=document.createElement("canvas");mc.width=32;mc.height=8;const mg=mc.getContext("2d");rect(mg,0,0,32,8,"#ef476f");text(mg,"SMILE!",(32-textW("SMILE!",1))/2,2,1,"#fffdf8");
+const mtex=new THREE.CanvasTexture(mc);mtex.magFilter=THREE.NearestFilter;mtex.minFilter=THREE.NearestFilter;mtex.generateMipmaps=false;
+const pinkM=M(0xef476f);const mq=new THREE.Mesh(new THREE.BoxGeometry(3,.7,.5),[pinkM,pinkM,pinkM,pinkM,new THREE.MeshBasicMaterial({map:mtex}),pinkM]);mq.position.set(0,4.45,.55);G.add(mq);
+const bulbs=[];for(let i=0;i<10;i++){const m=new THREE.MeshBasicMaterial({color:0xfff3b0});bulbs.push(m);B(.12,.12,.06,m,-1.35+i*.3,4.86,.8);}
+for(let i=0;i<10;i++){const m=new THREE.MeshBasicMaterial({color:0xfff3b0});bulbs.push(m);B(.12,.12,.06,m,-1.35+i*.3,4.04,.8);}
+// curtain booth beside it
+B(.12,3.9,.12,M(0x23212b),1.45,2.2,-.7);B(.12,3.9,.12,M(0x23212b),2.95,2.2,-.7);B(1.6,.1,.1,M(0x23212b),2.2,4.1,-.7);
+const slats=[];for(let i=0;i<9;i++){slats.push(B(.17,3.5,.08,M(i%2?0xd63a5e:0xef476f),1.55+i*.16,2.3,-.62))}
+// little stool
+B(.8,.12,.8,M(0x3a86ff),2.2,.85,-.4);B(.12,.7,.12,M(0x23212b),2.2,.45,-.4);
+
+let PIX=3;
+function size(){const w=box.clientWidth,h=box.clientHeight;PIX=w<600?2:3;renderer.setSize(Math.max(1,Math.round(w/PIX)),Math.max(1,Math.round(h/PIX)),false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener("resize",size);size();
+let rotT=-.25,rot=-.25,drag=null;
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,r:rotT};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(drag)rotT=Math.max(-1.1,Math.min(1.1,drag.r+(e.clientX-drag.x)/160))});
+cv.addEventListener("pointerup",()=>drag=null);cv.addEventListener("pointercancel",()=>drag=null);
+
+
+/* ---------- snap ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$("#goBtn").onclick=async()=>{
+  if(S.phase==="count"||S.phase==="dev")return;
+  const b=$("#goBtn");b.disabled=true;
+  window.scrollTo({top:0,behavior:"smooth"});
+  for(const n of [3,2,1]){S.phase="count";S.count=n;await sleep(650)}
+  const f=$("#flash");f.classList.add("on");await sleep(60);f.classList.remove("on");
+  S.phase="dev";await sleep(1100);
+  S.result={scene:S.scene,out:S.out,style:S.style};S.phase="result";S.t0=performance.now()/1000;
+  const sc=sceneById(S.scene);
+  $("#outCap").textContent=sc.name.toUpperCase();$("#outMeta").textContent=sc.move+" · "+(S.out==="photo"?"photo":"4s video")+" · "+STYLES[S.style].name;
+  $("#resTitle").textContent=S.out==="photo"?"Your Cebu photo is ready!":"Your Cebu clip is ready!";
+  $("#dlBtn").textContent=S.out==="photo"?"Save photo":"Save video";$("#toast").textContent="";
+  const p=buildPrompt(S.result);$("#promptModel").textContent=p.model;$("#promptText").textContent=p.text;
+  go("result");requestAnimationFrame(()=>requestAnimationFrame(()=>$("#print").classList.add("out")));
+  b.disabled=false;
+};
+
+/* ---------- saving ---------- */
+let downloads=null;
+(async()=>{try{downloads=window.claude&&window.claude.use?await window.claude.use("downloads"):null}catch(e){downloads=null}})();
+async function save(name,blob){
+  if(!downloads){$("#toast").textContent="Saving isn't available in this view.";return}
+  try{await downloads.save({filename:name,data:blob});$("#toast").textContent="Saved "+name}
+  catch(e){$("#toast").textContent=(e&&e.code==="dismissed")?"Not saved.":"Couldn't save that one."}
+}
+$("#dlBtn").onclick=async()=>{
+  if(!S.result)return;const r=S.result,base="gemini-photobooth-"+r.scene;
+  const tmp=document.createElement("canvas");tmp.width=W;tmp.height=H;const tg=tmp.getContext("2d");
+  if(r.out==="photo"){const c=document.createElement("canvas");c.width=W*8;c.height=H*8;const g=c.getContext("2d");g.imageSmoothingEnabled=false;
+    compose(tg,r.scene,sceneById(r.scene).still,true);g.drawImage(tmp,0,0,c.width,c.height);c.toBlob(b=>b&&save(base+".png",b),"image/png");return}
+  const mime=typeof MediaRecorder!=="undefined"&&["video/webm;codecs=vp9","video/webm","video/mp4"].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m));
+  if(!mime){$("#toast").textContent="This browser can't record video.";return}
+  const c=document.createElement("canvas");c.width=W*6;c.height=H*6;const g=c.getContext("2d");g.imageSmoothingEnabled=false;
+  const rec=new MediaRecorder(c.captureStream(30),{mimeType:mime});const parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  $("#toast").textContent="Recording 4 seconds...";$("#dlBtn").disabled=true;
+  const done=new Promise(res=>rec.onstop=res);rec.start();const t0=performance.now();
+  await new Promise(res=>{(function f(){const t=(performance.now()-t0)/1000;compose(tg,r.scene,t,true);g.drawImage(tmp,0,0,c.width,c.height);if(t<4)requestAnimationFrame(f);else res()})()});
+  rec.stop();await done;$("#dlBtn").disabled=false;
+  await save(base+(mime.includes("mp4")?".mp4":".webm"),new Blob(parts,{type:mime.split(";")[0]}));
+};
+
+/* ---------- loop ---------- */
+const outG=$("#out").getContext("2d");const outTmp=document.createElement("canvas");outTmp.width=W;outTmp.height=H;const otg=outTmp.getContext("2d");
+let last=0;
+function loop(ms){
+  const t=ms/1000;rot+=(rotT+(drag?0:Math.sin(t*.5)*.12)-rot)*.08;G.rotation.y=rot;
+  const fast=S.phase==="count";bulbs.forEach((m,i)=>m.color.setHex(((Math.floor(t*(fast?10:3))+i)%3===0)?0xfff3b0:0xc9a227));
+  led.material.color.setHex(fast&&Math.floor(t*6)%2?0xffffff:0xef476f);
+  slats.forEach((s,i)=>s.position.z=-.62+Math.sin(t*1.6+i*.7)*.04);
+  if(ms-last>66){last=ms;drawScreen(t);stex.needsUpdate=true;
+    if(S.step==="scene")thumbs.forEach(([g,id])=>compose(g,id,t,true));
+    if(S.step==="result"&&S.result){const r=S.result,rt=r.out==="video"?(t-S.t0)%4:sceneById(r.scene).still;compose(otg,r.scene,rt,true);outG.imageSmoothingEnabled=false;outG.drawImage(outTmp,0,0,360,480)}}
+  renderer.render(scene,cam);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>
