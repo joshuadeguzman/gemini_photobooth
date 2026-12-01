@@ -90,6 +90,32 @@ export function PhotoBooth() {
   const [result, setResult] = useState<Result | null>(null);
   const [printOut, setPrintOut] = useState(false);
   const [toast, setToast] = useState("");
+  const [sfxMuted, setSfxMuted] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("photobooth_sfx_muted");
+      if (saved === "true") {
+        setSfxMuted(true);
+        sfx.mute(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleSfx = () => {
+    setSfxMuted((prev) => {
+      const next = !prev;
+      sfx.mute(next);
+      try {
+        localStorage.setItem("photobooth_sfx_muted", String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** Set when the key sheet opens because the free films ran out for this guest. */
   const [keyReason, setKeyReason] = useState<"gone" | "used" | null>(null);
@@ -511,6 +537,14 @@ export function PhotoBooth() {
               </ol>
             )}
             <a className="btn small ghost" href="/gallery">Films</a>
+            <button
+              className="btn small"
+              type="button"
+              aria-pressed={!sfxMuted}
+              onClick={toggleSfx}
+            >
+              {sfxMuted ? "SFX: Off" : "SFX: On"}
+            </button>
             <button className="btn small" type="button" onClick={() => openKey()} aria-label="Settings and Gemini key">
               {hasKey ? "Key ✓" : "Key"}
             </button>
