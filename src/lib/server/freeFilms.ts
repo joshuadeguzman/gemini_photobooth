@@ -1,5 +1,5 @@
 import "server-only";
-import { del, get, list, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 import { FREE_FILMS } from "@/config/models";
 import { boothKey } from "./gemini";
 import { blobAccess, usingBlob } from "./storage";
@@ -10,8 +10,9 @@ import { blobAccess, usingBlob } from "./storage";
  * Each free film claims a numbered slot, `free/<round>/slot-<n>.json`. Blob refuses to
  * overwrite an existing slot (allowOverwrite: false), so a slot can only be
  * claimed once, even when two guests press Roll it at the same moment. That
- * keeps the count exact, so spend can't go past the cap. A device marker,
- * `free/<round>/device-<clientId>.json`, allows one free film per device. If Gemini
+ * keeps the count exact, so spend can't go past the cap. There is no per-device
+ * limit: anyone can have one while any are left. A device marker,
+ * `free/<round>/device-<clientId>.json`, records who got which slot. If Gemini
  * refuses or fails, the slot and the marker are released.
  *
  * Locally (no Blob store) the same rules run in memory.
@@ -52,12 +53,6 @@ async function usedSlots(): Promise<number> {
   return (await takenSlots()).size;
 }
 
-async function deviceUsed(clientId: string): Promise<boolean> {
-  if (!usingBlob()) return mem.devices.has(clientId);
-  const r = await get(devicePath(clientId), { access: blobAccess(), useCache: false }).catch(() => null);
-  return Boolean(r && r.statusCode === 200);
-}
-
 /** Cached so page loads don't spend a Blob list call each time. */
 let cache: { at: number; used: number } | null = null;
 const CACHE_MS = 20_000;
@@ -71,20 +66,19 @@ export interface FreeStatus {
   usedHere: boolean;
 }
 
-export async function freeStatus(clientId: string | null): Promise<FreeStatus> {
+export async function freeStatus(_clientId: string | null): Promise<FreeStatus> {
   const base = { limit: FREE_FILMS.videos, seconds: FREE_FILMS.seconds };
   if (!freeFilmsOn()) return { ...base, on: false, left: 0, usedHere: false };
   if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), used: await usedSlots().catch(() => FREE_FILMS.videos) };
-  const usedHere = clientId ? await deviceUsed(clientId).catch(() => false) : false;
-  return { ...base, on: true, left: Math.max(0, FREE_FILMS.videos - cache.used), usedHere };
+  return { ...base, on: true, left: Math.max(0, FREE_FILMS.videos - cache.used), usedHere: false };
 }
 
 export type Claim = { ok: true; slot: number } | { ok: false; reason: "free_gone" | "free_used" };
 
-/** Claim one free film for this device. Exact: a slot number can only be taken once. */
+/** Claim one free film. Exact: a slot number can only be taken once. */
 export async function claimFreeFilm(clientId: string): Promise<Claim> {
   if (!freeFilmsOn()) return { ok: false, reason: "free_gone" };
-  if (await deviceUsed(clientId)) return { ok: false, reason: "free_used" };
+  // No per-device limit: anyone can have a free film while any are left.
 
   if (!usingBlob()) {
     for (let n = 1; n <= FREE_FILMS.videos; n++) {

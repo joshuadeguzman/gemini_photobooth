@@ -45,8 +45,8 @@ export default function PrivacyPage() {
       <h2>Other things we keep</h2>
       <ul>
         <li>
-          A <b>random device id</b> in your browser. It lets you pick up a video after a reload and limits free films to one per device. If you get a free
-          film, the id is kept with that free film&apos;s record. It does not say who you are.
+          A <b>random device id</b> in your browser. It lets you pick up a video after a reload. If you get a free film, the id is
+          kept with that free film&apos;s record. It does not say who you are.
         </li>
         <li>
           Our host keeps standard request logs, such as IP addresses, for security and to stop abuse. We use IP addresses for rate limits only.

@@ -651,7 +651,7 @@ export function PhotoBooth() {
                     {out === "photo" ? `${IMAGE_MODEL.label} makes a 3:4 photo.` : `${VIDEO_MODEL.label} makes a ${seconds}s vertical video with sound.`}{" "}
                     {usingFree && free ? (
                       <>
-                        <b>Free film on us!</b> {free.left} of {free.limit} left, one per guest.
+                        <b>Free film on us!</b> {free.left} of {free.limit} left.
                       </>
                     ) : !hasKey ? (
                       <>
@@ -843,7 +843,7 @@ export function PhotoBooth() {
             <h3 id="confirm-title">{usingFree ? "Make your free film?" : "Make this video?"}</h3>
             {usingFree && free ? (
               <p>
-                This {seconds}-second film is <b>on us</b>. You get one free film, and there are {free.left} of {free.limit} left. It can take a minute or two.
+                This {seconds}-second film is <b>on us</b>. There are {free.left} of {free.limit} free films left. It can take a minute or two.
               </p>
             ) : (
               <p>

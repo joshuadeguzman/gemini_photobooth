@@ -9,7 +9,7 @@ Please don't open a public issue for security problems. Use GitHub's **Report a 
 - **Gemini keys.**
   - A visitor's key stays in their browser (`localStorage`) and is sent only to this app's own `/api` routes, for one call.
   - The server never logs, stores or returns it, and error logs scrub key-shaped text.
-  - The booth's own key (`GEMINI_API_KEY`) is spent only on free films, which are capped (`FREE_VIDEO_LIMIT`, default 0 so it is never spent unless you opt in, one per device, 4 s each). Visitor keys always come first.
+  - The booth's own key (`GEMINI_API_KEY`) is spent only on free films, which are capped (`FREE_VIDEO_LIMIT`, default 0 so it is never spent unless you opt in, 4 s each, first come first served). Visitor keys always come first.
 - **The passcode gate** (`BOOTH_PASSCODE`) puts every page and API route behind a passcode.
   - The cookie holds a PBKDF2 hash, never the passcode.
   - Wrong tries are slowed down and rate limited per instance.
@@ -26,4 +26,4 @@ Please don't open a public issue for security problems. Use GitHub's **Report a 
 - The booth key is only ever sent to `generativelanguage.googleapis.com`.
 - Only the browser that made a film can add it to the gallery.
 - A Content-Security-Policy is sent in production: the page runs only its own scripts, so a bad script can't easily read a guest's key from `localStorage`.
-- Free films: a free slot is returned only when Gemini produced nothing (bad key, refusal, failure to start). A timeout or a failure after the video came back keeps the slot, so spend can't pass `FREE_VIDEO_LIMIT`. "One per device" can be dodged by clearing browser data, which only uses the free films up faster; keep the passcode on when giving films away.
+- Free films: a free slot is returned only when Gemini produced nothing (bad key, refusal, failure to start). A timeout or a failure after the video came back keeps the slot, so spend can't pass `FREE_VIDEO_LIMIT`. There is no per-device limit, so one guest can use several; the total still cannot pass the cap. Keep the passcode on if that matters.

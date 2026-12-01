@@ -77,8 +77,8 @@ export const OUTPUTS: ReadonlyArray<"photo" | "video"> = ["video"];
 /**
  * Free films on the booth's own key (GEMINI_API_KEY on the server). OFF by
  * default: the public booth is bring-your-own-key. To give some away at an event,
- * set FREE_VIDEO_LIMIT (for example 30): the first that many guests get one free
- * film each (`perDevice`), always `seconds` long, which caps the booth's spend at
+ * set FREE_VIDEO_LIMIT (for example 30): the first that many films are free, with
+ * no per-device limit, always `seconds` long, which caps the booth's spend at
  * videos x seconds x usdPerSecond. Guests who paste their own key never use these.
  */
 /** FREE_ROUND, cleaned up ("Manila " becomes "manila"). Anything unusable falls back to "zamboanga", with a warning. */
@@ -106,7 +106,6 @@ function freeLimit(): number {
 export const FREE_FILMS = {
   videos: freeLimit(),
   seconds: 4,
-  perDevice: 1,
   /**
    * Name of this round of free films (FREE_ROUND, default "zamboanga"). Each round
    * counts from zero in its own storage folder, so a new event gets a fresh

@@ -46,7 +46,7 @@ export function SettingsSheet({ free, localKey, reason, onSave, onClear, onClose
         {free?.on && !reason && (
           <p>
             <span className={`pill ${free.left > 0 ? "on" : ""}`}>{free.left > 0 ? `${free.left} of ${free.limit} free films left` : "Free films all gone"}</span>{" "}
-            The booth pays for the first {free.limit} films, one per guest, {free.seconds} seconds each. For more, paste your own key below. Your key is always used first.
+            The booth pays for the first {free.limit} films, {free.seconds} seconds each. For more, paste your own key below. Your key is always used first.
           </p>
         )}
         <p className="text-[15px]">

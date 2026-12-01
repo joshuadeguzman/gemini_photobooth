@@ -46,11 +46,10 @@ for (const mode of ["memory", "blob"] as const) {
       expect(results.filter((r) => !r.ok && r.reason === "free_gone")).toHaveLength(10);
     });
 
-    it("gives one free film per device", async () => {
+    it("has no per-device limit: one device can have several while any are left", async () => {
       expect((await claimFreeFilm("device-aaaa1111")).ok).toBe(true);
-      expect(await claimFreeFilm("device-aaaa1111")).toEqual({ ok: false, reason: "free_used" });
-      expect((await freeStatus("device-aaaa1111")).usedHere).toBe(true);
-      expect((await freeStatus("device-bbbb2222")).usedHere).toBe(false);
+      expect((await claimFreeFilm("device-aaaa1111")).ok).toBe(true);
+      expect((await freeStatus("device-aaaa1111")).usedHere).toBe(false);
     });
 
     it("gives the slot back when Gemini fails", async () => {
