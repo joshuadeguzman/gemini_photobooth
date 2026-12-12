@@ -48,6 +48,10 @@ test("gemini mode (mocked): consent, key header, video with cost confirm and pol
 
   await expect(page.getByRole("heading", { name: "Your film is ready!" })).toBeVisible({ timeout: 35_000 });
   await expect(page.getByTestId("print").locator("video")).toHaveCount(1);
+  // Their own Gemini film: invite them to post it with the event hashtags.
+  await expect(page.getByTestId("share-tags")).toHaveText("#geminiphotobooth #devfest2026");
+  await expect(page.getByTestId("share")).toContainText("Post only your own film");
+  await expect(page.getByRole("button", { name: "Share my film" })).toBeVisible();
   expect(seen).toHaveLength(1);
   expect(seen[0]!.url).toContain("/api/video");
   expect(seen[0]!.key).toBe(KEY);

@@ -71,6 +71,8 @@ test("no key and no free films: Roll it asks for a key; a Gemini failure falls b
   await expect(page.getByRole("heading", { name: "Your film is ready!" })).toBeVisible({ timeout: 25_000 });
   await expect(page.getByTestId("print")).toHaveClass(/out/);
   await expect(page.getByTestId("print")).toContainText("MOALBOAL");
+  // A pixel preview is not a film to post: no share invite.
+  await expect(page.getByTestId("share")).toHaveCount(0);
   await page.getByText("The prompt for Gemini").click();
   const prompt = page.getByTestId("prompt");
   await expect(prompt).toContainText("A 4-second vertical 9:16 video. Start from the face");
