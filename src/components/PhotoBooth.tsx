@@ -786,7 +786,7 @@ export function PhotoBooth() {
           <section className="panel" data-p="start">
             <h2>Be the star of your own film</h2>
             <p className="lede">
-              Snap a selfie, pick a spot in Zamboanga or Cebu, and Gemini Omni makes you the star of a short film there.
+              Snap a selfie, pick a spot in Zamboanga, Cebu or George Town, and Gemini Omni makes you the star of a short film there.
             </p>
             <div className="actions">
               <button className="btn primary big" type="button" onClick={() => go("photo")}>
