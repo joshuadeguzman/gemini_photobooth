@@ -30,7 +30,7 @@ export const SCENES: SceneDef[] = [
   // DevFest Cebu
   itpark, moalboal, shrine, sinulog, leah, kawasan,
   // George Town, Penang
-  armenianst, chewjetty, penanghill, keklok, gurney, trishaw,
+  armenianstreet, chewjetty, penanghill, keklok, gurney, trishaw,
 ];
 
 export function sceneById(id: string): SceneDef | undefined {

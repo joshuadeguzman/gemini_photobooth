@@ -3,7 +3,8 @@ import { hero } from "@/lib/hero";
 import type { SceneDef } from "./types";
 
 const W = 90, H = 120;
-const jumpY = (t: number) => 64 - Math.abs(Math.sin(t * 2.8)) * 14;
+const walkX = (t: number) => 20 + ((t * 14) % 52);
+const bobY = (t: number) => 68 + Math.abs(Math.sin(t * 4)) * 2;
 
 /** A wooden stilt house on the clan jetty, with a zinc roof. */
 function stiltHouse(g: G, x: number, w: number, floor: number, wall: string): void {
@@ -79,13 +80,13 @@ export const chewjetty: SceneDef = {
         },
       },
     ],
-    heroAt: (t) => ({ x: 38, y: jumpY(t) }),
+    heroAt: (t) => ({ x: walkX(t), y: bobY(t) }),
     drawHero(g, t, face, shirt) {
-      hero(g, 38, jumpY(t), "jump", t, shirt, face);
+      hero(g, walkX(t), bobY(t), "dance", t * 1.5, shirt, face);
     },
   },
   photoPrompt:
-    "Low-angle shot from the wooden planks of Chew Jetty in George Town, Penang, at sunset. They are frozen mid-air in a big jump, arms wide, the old stilt houses of the clan jetty on both sides and the sea glowing orange behind them.",
+    "Eye-level shot along the wooden planks of Chew Jetty in George Town, Penang, at golden hour sunset. They walk down the weathered timber jetty toward the camera, heritage stilt houses on both sides and the sea glowing warm orange in the background.",
   videoPrompt:
-    "They run down the wooden planks of Chew Jetty in George Town, Penang, at sunset and leap into a big jump. A crane shot rises with them, revealing the stilt houses of the clan jetty and the sea glowing orange, then they land and laugh at the camera as house lights flicker on. Creaking planks, lapping water and distant boats.",
+    "A slow dolly tracking shot follows them as they walk along the wooden planks of Chew Jetty in George Town, Penang, at sunset. They stroll past rustic stilt houses while the warm evening sun glints over the calm water and stilt lanterns flicker on. Creaking planks and gentle lapping waves.",
 };

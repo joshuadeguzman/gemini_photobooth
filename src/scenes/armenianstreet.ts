@@ -93,7 +93,7 @@ export const armenianstreet: SceneDef = {
     },
     drawHero(g, t, face, shirt) {
       const bx = ((t * 22) % (W + 28)) - 14;
-      hero(g, bx, 72, "walk", t * 1.5, shirt, face);
+      hero(g, bx, 72, "dance", t * 1.5, shirt, face);
       bicycle(g, bx + 6, 78);
     },
   },
