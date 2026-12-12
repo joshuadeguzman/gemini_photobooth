@@ -22,6 +22,8 @@ Please don't open a public issue for security problems. Use GitHub's **Report a 
 ## Limits and abuse
 
 - Starting videos is rate limited per address (6 per 10 minutes) and photos (10 per 10 minutes). This is per server instance; add a Vercel Firewall rule on `/api/video` for a hard, global limit.
+- The production deployment has that Firewall rule ("Limit film starts"): at most 6 `POST /api/video` per IP per 10 minutes, answered with 429. The browser shows its own "wait a few minutes" message for it. Guests on one venue Wi-Fi often share an IP, so don't set it much lower than the expected film rate at the booth.
+- Restrict the booth's Gemini key to the Generative Language API in Google Cloud and add a budget alert on its project. The free-film cap lives in this app, so a leaked key would not be capped.
 - Keys must look like real keys (letters, digits, `.`, `_`, `-`, 30 to 200 characters) before a job can start.
 - The booth key is only ever sent to `generativelanguage.googleapis.com`.
 - Only the browser that made a film can add it to the gallery.

@@ -104,9 +104,14 @@ export class GenError extends Error {
 }
 
 async function fail(r: Response): Promise<never> {
-  let body: { error?: string; message?: string } = {};
+  let body: { error?: unknown; message?: unknown } = {};
   try { body = await r.json(); } catch { /* not json */ }
-  throw new GenError(body.error ?? "server", body.message ?? "Something went wrong.");
+  // The Vercel Firewall's rate limit answers 429 in its own shape ({ error: { code, message } }).
+  if (typeof body.error !== "string" && r.status === 429) {
+    throw new GenError("quota", "Lots of films from here at once! Wait a few minutes and try again.");
+  }
+  const kind = typeof body.error === "string" ? body.error : "server";
+  throw new GenError(kind, typeof body.message === "string" ? body.message : "Something went wrong.");
 }
 
 export interface GenRequest {
