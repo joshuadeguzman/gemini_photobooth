@@ -18,7 +18,7 @@ export const chewjetty: SceneDef = {
   id: "chewjetty",
   event: "georgetown",
   name: "Chew Jetty",
-  move: "Jump on the jetty at sunset",
+  move: "Walk the wooden jetty at sunset",
   shirt: "#06d6a0",
   still: 0.56,
   preview: {
