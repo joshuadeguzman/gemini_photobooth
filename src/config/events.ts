@@ -8,7 +8,7 @@
  */
 export const EVENTS = [
   { id: "zamboanga", name: "DevFest Zamboanga", city: "Zamboanga City" },
-  { id: "cebu", name: "DevFest Cebu", city: "Cebu" },
+  { id: "cebu", name: "DevFest Cebu", city: "Cebu City" },
 ] as const;
 
 export type EventId = (typeof EVENTS)[number]["id"];
