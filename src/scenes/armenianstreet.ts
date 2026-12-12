@@ -68,7 +68,7 @@ export const armenianstreet: SceneDef = {
     heroAt: (t) => ({ x: 35 + Math.sin(t) * 12, y: 72 }),
     drawHero(g, t, face, shirt) {
       const x = 35 + Math.sin(t) * 12;
-      hero(g, x, 72, "walk", t, shirt, face);
+      hero(g, x, 72, "stand", t, shirt, face);
     },
   },
   photoPrompt:
