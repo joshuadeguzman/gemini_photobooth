@@ -15,4 +15,6 @@ export const BRAND = {
   filmHeadline: process.env.NEXT_PUBLIC_FILM_HEADLINE || "Made with Gemini Omni.",
   /** Small caps line above the gallery headline. */
   galleryEyebrow: "The films",
+  /** Hashtags guests are asked to post their own film with. Override with NEXT_PUBLIC_SHARE_TAGS. */
+  shareTags: process.env.NEXT_PUBLIC_SHARE_TAGS || "#geminiphotobooth #devfest2026",
 } as const;

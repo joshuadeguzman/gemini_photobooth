@@ -480,6 +480,37 @@ export function PhotoBooth() {
     }
   };
 
+  /**
+   * Share this guest's own film: the phone's share sheet (Instagram, TikTok...) with the
+   * hashtags as text where the browser can share files, otherwise a normal download.
+   */
+  const shareFilm = async () => {
+    if (!result?.videoUrl || busySaving) return;
+    const sc = sceneById(result.sceneId)!;
+    try {
+      const blob = await (await fetch(result.videoUrl)).blob();
+      const file = new File([blob], `gemini-photobooth-${sc.id}-${result.style}.mp4`, { type: blob.type || "video/mp4" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: BRAND.shareTags });
+        return;
+      }
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return; // closed the share sheet
+    }
+    await save();
+    setToast(`Saved! Post it with ${BRAND.shareTags}`);
+  };
+
+  const copyTags = async (btn: HTMLButtonElement) => {
+    try {
+      await navigator.clipboard.writeText(BRAND.shareTags);
+      btn.textContent = "Copied";
+    } catch {
+      btn.textContent = "Select them";
+    }
+    setTimeout(() => (btn.textContent = "Copy hashtags"), 1400);
+  };
+
   /** Opt-in: copy this Gemini film into the booth gallery (/gallery). */
   const addToGallery = async () => {
     if (!result?.videoUrl || shared === "saving" || shared === "done") return;
@@ -757,6 +788,18 @@ export function PhotoBooth() {
                 <button className="btn" type="button" onClick={() => go("scene")}>Try another place</button>
                 <button className="btn ghost" type="button" onClick={() => go("photo")}>New face</button>
               </div>
+              {result.mode === "gemini" && result.videoUrl && (
+                <div className="share" data-testid="share">
+                  <p className="m-0">
+                    <b>Show it off!</b> Save your film and post it with <span className="tags" data-testid="share-tags">{BRAND.shareTags}</span>
+                  </p>
+                  <p className="m-0 small">Post only your own film, and only if everyone in it is OK with that.</p>
+                  <div className="actions">
+                    <button className="btn primary small" type="button" onClick={() => void shareFilm()} disabled={busySaving}>Share my film</button>
+                    <button className="btn small" type="button" onClick={(e) => void copyTags(e.currentTarget)}>Copy hashtags</button>
+                  </div>
+                </div>
+              )}
               {shared === "asking" && result.videoUrl && (
                 <div className="warn">
                   <p className="m-0">Your film will play on the booth&apos;s gallery page for everyone at the event. Only add it if everyone in it is OK with that.</p>
