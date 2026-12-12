@@ -7,7 +7,7 @@
  * Ids are lowercase letters and digits (they go into film file names).
  */
 export const EVENTS = [
-  { id: "georgetown", name: "George Town", city: "George Town, Penang" },
+  { id: "georgetown", name: "DevFest George Town", city: "George Town, Penang" },
   { id: "zamboanga", name: "DevFest Zamboanga", city: "Zamboanga City" },
   { id: "cebu", name: "DevFest Cebu", city: "Cebu" },
 ] as const;

@@ -17,7 +17,7 @@ import { fortpilar } from "./fortpilar";
 import { santacruz } from "./santacruz";
 import { paseo } from "./paseo";
 import { pasonanca } from "./pasonanca";
-import { armenianst } from "./armenianst";
+import { armenianstreet } from "./armenianstreet";
 import { chewjetty } from "./chewjetty";
 import { penanghill } from "./penanghill";
 import { keklok } from "./keklok";
