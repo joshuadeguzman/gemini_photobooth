@@ -78,7 +78,7 @@ describe("event tags", () => {
     expect(n).toBe("gemini-photobooth-leah-real-cebu-20261202-101500.mp4");
     expect(parseName(n)).toEqual({ sceneId: "leah", style: "real", tag: "cebu" });
     // A place no scene knows falls back to this event.
-    expect(newFileName("nowhere", "real", new Date(2026, 11, 2, 10, 15, 0))).toBe("gemini-photobooth-nowhere-real-zamboanga-20261202-101500.mp4");
+    expect(newFileName("nowhere", "real", new Date(2026, 11, 2, 10, 15, 0))).toBe("gemini-photobooth-nowhere-real-georgetown-20261202-101500.mp4");
     expect(stampOf(n)).toBe(new Date(2026, 11, 2, 10, 15, 0).getTime());
   });
   it("an event tag can be passed, and survives a Blob suffix", () => {
