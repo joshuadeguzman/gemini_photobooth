@@ -60,7 +60,7 @@ NEXT_PUBLIC_FILM_HEADLINE="Made in DevFest Cebu."
 Events live in [`src/config/events.ts`](src/config/events.ts). Guests pick one on the place step, and each place belongs to one event, so every film lands in its event's tab on `/gallery` (links like `/gallery?tag=cebu` open one tab). Films from before events existed show under DevFest Cebu. Choose the event the booth opens on:
 
 ```bash
-NEXT_PUBLIC_EVENT=zamboanga
+NEXT_PUBLIC_EVENT=georgetown
 ```
 
 To add places from your own city, see [Add a scene](#add-a-scene).
