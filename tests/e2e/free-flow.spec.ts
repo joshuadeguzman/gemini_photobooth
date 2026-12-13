@@ -42,7 +42,7 @@ test("no key and no free films: Roll it asks for a key; a Gemini failure falls b
   // 2. place
   await expect(page.getByRole("heading", { name: "Pick a place" })).toBeVisible();
   await expect(page.locator(".scene")).toHaveCount(6);
-  await page.getByTestId("event-cebu").click(); // the booth opens on George Town
+  await page.getByTestId("event-cebu").click(); // the booth opens on Da Nang
   await page.getByTestId("scene-moalboal").click();
   await expect(page.getByTestId("scene-moalboal")).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Next", exact: true }).click();
