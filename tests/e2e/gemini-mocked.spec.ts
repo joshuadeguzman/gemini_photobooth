@@ -26,7 +26,7 @@ test("gemini mode (mocked): consent, key header, video with cost confirm and pol
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByTestId("agree-check").check();
   await page.getByTestId("agree").click();
-  await page.getByTestId("event-cebu").click(); // the booth opens on Zamboanga
+  await page.getByTestId("event-cebu").click(); // the booth opens on Da Nang
   await page.getByTestId("scene-leah").click();
   await page.getByRole("button", { name: "Next", exact: true }).click();
 

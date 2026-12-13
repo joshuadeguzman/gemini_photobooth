@@ -23,8 +23,16 @@ import { penanghill } from "./penanghill";
 import { keklok } from "./keklok";
 import { gurney } from "./gurney";
 import { trishaw } from "./trishaw";
+import { dragonbridge } from "./dragonbridge";
+import { goldenbridge } from "./goldenbridge";
+import { mykhe } from "./mykhe";
+import { marblemtn } from "./marblemtn";
+import { hoian } from "./hoian";
+import { sontra } from "./sontra";
 
 export const SCENES: SceneDef[] = [
+  // Da Nang, Vietnam
+  dragonbridge, goldenbridge, mykhe, marblemtn, hoian, sontra,
   // DevFest Zamboanga
   vinta, hermosa, fortpilar, santacruz, paseo, pasonanca,
   // DevFest Cebu
