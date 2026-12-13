@@ -20,7 +20,7 @@ import { H, R, W, centerText, ctx2d, makeCanvas, rect, type G } from "@/lib/pixe
 import { buildPrompt, type Output } from "@/lib/prompt";
 import { composeScene } from "@/lib/render25d";
 import { SCENES, sceneById } from "@/scenes";
-import { DEFAULT_EVENT, EVENTS, type EventId } from "@/config/events";
+import { BOOTH_EVENT, OPEN_EVENTS, type EventId } from "@/config/events";
 import type { SceneDef } from "@/scenes/types";
 import { Booth3D, type BoothShow } from "./Booth3D";
 import { QrCard } from "./QrCard";
@@ -32,6 +32,12 @@ function scenesOf(id: EventId): SceneDef[] {
   const list = SCENES.filter((s) => s.event === id);
   return list.length ? list : SCENES;
 }
+
+/** "Da Nang", "Da Nang or Cebu", "Da Nang, Cebu or Zamboanga City": the open events' cities. */
+const OPEN_CITIES = (() => {
+  const c = OPEN_EVENTS.map((e) => e.city.split(",")[0]!);
+  return c.length > 1 ? `${c.slice(0, -1).join(", ")} or ${c[c.length - 1]}` : c[0]!;
+})();
 
 type Step = "start" | "photo" | "scene" | "make" | "result";
 type Phase = "idle" | "count" | "dev" | "gen" | "print" | "result";
@@ -76,9 +82,9 @@ export function PhotoBooth() {
   const [face, setFace] = useState<Face | null>(null);
   const [faceLabel, setFaceLabel] = useState<{ t: string; s: string }>({ t: "Upload a selfie", s: "Tap here or drop a photo." });
   // The guest picks an event, then one of that event's places.
-  const [eventId, setEventId] = useState<EventId>(DEFAULT_EVENT);
+  const [eventId, setEventId] = useState<EventId>(BOOTH_EVENT);
   const eventScenes = scenesOf(eventId);
-  const [sceneId, setSceneId] = useState(() => scenesOf(DEFAULT_EVENT)[0]!.id);
+  const [sceneId, setSceneId] = useState(() => scenesOf(BOOTH_EVENT)[0]!.id);
   const pickPerEvent = useRef<Partial<Record<EventId, string>>>({});
   const [style, setStyle] = useState<StyleId>("pixel");
   const [out, setOut] = useState<Output>(OUTPUTS[0] ?? "video");
@@ -635,8 +641,9 @@ export function PhotoBooth() {
             <section className="panel" data-p="scene">
               <h2>Pick a place</h2>
               <p className="lede">Each place has its own move.</p>
+              {OPEN_EVENTS.length > 1 && (
               <div className="seg events" role="group" aria-label="Event">
-                {EVENTS.map((e) => (
+                {OPEN_EVENTS.map((e) => (
                   <button
                     key={e.id}
                     type="button"
@@ -654,6 +661,7 @@ export function PhotoBooth() {
                   </button>
                 ))}
               </div>
+              )}
               <div className="scenes">
                 {eventScenes.map((sc) => (
                   <button key={sc.id} type="button" className="scene" aria-pressed={sc.id === sceneId} onClick={() => setSceneId(sc.id)} data-testid={`scene-${sc.id}`}>
@@ -829,7 +837,7 @@ export function PhotoBooth() {
           <section className="panel" data-p="start">
             <h2>Be the star of your own film</h2>
             <p className="lede">
-              Snap a selfie, pick a spot in Da Nang, George Town, Zamboanga or Cebu, and Gemini Omni makes you the star of a short film there.
+              Snap a selfie, pick a spot in {OPEN_CITIES}, and Gemini Omni makes you the star of a short film there.
             </p>
             <div className="actions">
               <button className="btn primary big" type="button" onClick={() => go("photo")}>

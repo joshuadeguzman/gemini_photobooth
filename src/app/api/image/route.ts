@@ -3,6 +3,7 @@ import { STYLES, type StyleId } from "@/config/prompts";
 import { buildPrompt } from "@/lib/prompt";
 import { classifyError, client, errorResponse, logGeminiError, parseImageDataUrl, resolveKey } from "@/lib/server/gemini";
 import { sceneById } from "@/scenes";
+import { isOpenEvent } from "@/config/events";
 import { allow } from "@/lib/server/rateLimit";
 
 export const runtime = "nodejs";
@@ -28,7 +29,7 @@ export async function POST(req: Request): Promise<Response> {
   const scene = typeof body.sceneId === "string" ? sceneById(body.sceneId) : undefined;
   const style = typeof body.style === "string" && body.style in STYLES ? (body.style as StyleId) : null;
   const face = parseImageDataUrl(body.face, LIMITS.maxUploadBytes);
-  if (!scene || !style || !face || body.consent !== true) return errorResponse("bad_request");
+  if (!scene || !isOpenEvent(scene.event) || !style || !face || body.consent !== true) return errorResponse("bad_request");
 
   const prompt = buildPrompt({ scene, style, out: "photo" }).text;
 

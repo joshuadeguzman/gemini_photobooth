@@ -14,6 +14,7 @@ import { keyWorks } from "@/lib/server/keyCheck";
 const NOTHING_BILLED = new Set(["nokey", "badkey", "billing", "quota", "bad_request", "model", "blocked", "server_start"]);
 import { runningJobFor, startVideoJob } from "@/lib/server/videoJobs";
 import { sceneById } from "@/scenes";
+import { isOpenEvent } from "@/config/events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export async function POST(req: Request): Promise<Response> {
   const style = typeof body.style === "string" && body.style in STYLES ? (body.style as StyleId) : null;
   const face = parseImageDataUrl(body.face, LIMITS.maxUploadBytes);
   const seconds = body.seconds ?? VIDEO_MODEL.defaultSeconds;
-  if (!scene || !style || !face || !isVideoSeconds(seconds) || body.consent !== true || body.costConfirmed !== true) {
+  if (!scene || !isOpenEvent(scene.event) || !style || !face || !isVideoSeconds(seconds) || body.consent !== true || body.costConfirmed !== true) {
     return errorResponse("bad_request");
   }
 
