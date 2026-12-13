@@ -63,6 +63,12 @@ Events live in [`src/config/events.ts`](src/config/events.ts). Guests pick one o
 NEXT_PUBLIC_EVENT=danang
 ```
 
+Once an event is over, close it so guests can only make films at the current one. Closed events keep their gallery tab:
+
+```bash
+NEXT_PUBLIC_OPEN_EVENTS=danang
+```
+
 To add places from your own city, see [Add a scene](#add-a-scene).
 
 ## Sound

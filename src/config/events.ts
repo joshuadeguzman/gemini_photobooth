@@ -29,5 +29,24 @@ export function eventById(id: string): (typeof EVENTS)[number] | undefined {
  */
 export const DEFAULT_EVENT: EventId = isEventId(process.env.NEXT_PUBLIC_EVENT) ? process.env.NEXT_PUBLIC_EVENT : "danang";
 
+/**
+ * Events taking new films. Set NEXT_PUBLIC_OPEN_EVENTS to a comma-separated list of
+ * ids (for example "danang") to close the rest: the booth only offers places from
+ * open events, and the film routes turn the others away. Their films stay in the
+ * gallery. Unset, or with no known id, every event is open.
+ */
+export const OPEN_EVENTS: readonly (typeof EVENTS)[number][] = (() => {
+  const ids = (process.env.NEXT_PUBLIC_OPEN_EVENTS ?? "").split(",").map((s) => s.trim().toLowerCase());
+  const open = EVENTS.filter((e) => ids.includes(e.id));
+  return open.length ? open : EVENTS;
+})();
+
+export function isOpenEvent(id: string): boolean {
+  return OPEN_EVENTS.some((e) => e.id === id);
+}
+
+/** The event the booth opens on: the default one if it is open, otherwise the first open one. */
+export const BOOTH_EVENT: EventId = isOpenEvent(DEFAULT_EVENT) ? DEFAULT_EVENT : OPEN_EVENTS[0]!.id;
+
 /** Films whose name carries no event were all made in Cebu, before events existed. */
 export const UNTAGGED_EVENT: EventId = "cebu";
