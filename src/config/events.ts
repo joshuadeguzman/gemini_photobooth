@@ -5,6 +5,7 @@
  *
  * To add an event: add it here, then add scenes with `event: "<id>"`.
  * Ids are lowercase letters and digits (they go into film file names).
+ * Each event's city is shown to guests on the start screen.
  */
 export const EVENTS = [
   { id: "danang", name: "Da Nang", city: "Da Nang, Vietnam" },
